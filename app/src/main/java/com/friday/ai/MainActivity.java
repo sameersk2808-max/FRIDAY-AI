@@ -1,27 +1,11 @@
 package com.friday.ai;
-import android.app.Activity;
-import android.os.Bundle;
-import android.view.Gravity;
-import android.widget.*;
+import android.app.*;import android.os.*;import android.content.*;import android.speech.*;import android.speech.tts.TextToSpeech;import android.webkit.*;import java.util.*;
 public class MainActivity extends Activity {
- public void onCreate(Bundle state) {
-  super.onCreate(state);
-  LinearLayout layout = new LinearLayout(this);
-  layout.setOrientation(LinearLayout.VERTICAL);
-  layout.setGravity(Gravity.CENTER);
-  layout.setPadding(40,40,40,40);
-  layout.setBackgroundColor(0xFF101522);
-  TextView title = new TextView(this);
-  title.setText("F.R.I.D.A.Y.");
-  title.setTextSize(36);
-  title.setTextColor(0xFF62D9FF);
-  title.setGravity(Gravity.CENTER);
-  layout.addView(title);
-  TextView status = new TextView(this);
-  status.setText("AI assistant setup in progress");
-  status.setTextColor(0xFFFFFFFF);
-  status.setGravity(Gravity.CENTER);
-  layout.addView(status);
-  setContentView(layout);
- }
+ WebView w; TextToSpeech t;
+ public void onCreate(Bundle b){super.onCreate(b);t=new TextToSpeech(this,s->{});w=new WebView(this);w.getSettings().setJavaScriptEnabled(true);w.addJavascriptInterface(this,"Friday");setContentView(w);w.loadUrl("file:///android_asset/index.html");}
+ @JavascriptInterface public void listen(){runOnUiThread(()->{Intent i=new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);i.putExtra(RecognizerIntent.EXTRA_LANGUAGE,"en-IN");try{startActivityForResult(i,1);}catch(Exception e){reply("Voice recognition unavailable");}});}
+ protected void onActivityResult(int r,int c,Intent d){super.onActivityResult(r,c,d);if(r==1&&c==RESULT_OK&&d!=null){ArrayList<String>a=d.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);if(a!=null&&!a.isEmpty())handle(a.get(0));}}
+ @JavascriptInterface public void handle(String s){runOnUiThread(()->{String q=s.toLowerCase(Locale.ROOT);String pkg=q.contains("chrome")?"com.android.chrome":q.contains("youtube")?"com.google.android.youtube":q.contains("whatsapp")?"com.whatsapp":null;if(pkg!=null&&(q.contains("open")||q.contains("తెరువు"))){Intent i=getPackageManager().getLaunchIntentForPackage(pkg);if(i!=null){startActivity(i);reply("Opening app");}else reply("App not found");}else if(q.contains("time"))reply(java.text.DateFormat.getTimeInstance().format(new Date()));else if(q.contains("date"))reply(java.text.DateFormat.getDateInstance().format(new Date()));else reply("AI answers are not connected yet. I can open supported apps or tell the time.");});}
+ void reply(String s){w.evaluateJavascript("show("+org.json.JSONObject.quote(s)+")",null);if(t!=null)t.speak(s,TextToSpeech.QUEUE_FLUSH,null,"friday");}
+ public void onDestroy(){if(t!=null)t.shutdown();super.onDestroy();}
 }
