@@ -16,8 +16,46 @@ void askAI(String question){String key=getPreferences(0).getString("gemini_key",
  @JavascriptInterface public void handle(String s){runOnUiThread(()->{String q=s.toLowerCase(Locale.ROOT);if(q.equals("accessibility settings")||q.equals("open accessibility settings")){startActivity(new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS));reply("Enable FRIDAY in Accessibility settings.");return;}if(FridayAgent.handle(this,s,this::reply))return;if(routeCommand(s,q))return;if(q.contains("time"))reply(java.text.DateFormat.getTimeInstance().format(new Date()));else if(q.contains("date"))reply(java.text.DateFormat.getDateInstance().format(new Date()));else askAI(s);});}
 
 
+ boolean routeAppSearch(String command){
+ command=command.trim().replaceFirst("(?i)^youtube\\\\s+search\\\\s+","search on youtube for ");
+ java.util.regex.Matcher m=java.util.regex.Pattern.compile("(?i)^(?:open\\s+)?(youtube|chrome|google|spotify|play\\s*store|instagram|maps|gemini)\\s+(?:and\\s+)?(?:search|find)(?:\\s+(?:for|about))?\\s+(.+)$").matcher(command.trim());
+ String app,term;
+ if(m.matches()){app=m.group(1).toLowerCase(Locale.ROOT).replace(" ","");term=m.group(2).trim();}
+ else {m=java.util.regex.Pattern.compile("(?i)^(?:search|find)\\s+(?:on|in)\\s+(youtube|chrome|google|spotify|play\\s*store|instagram|maps|gemini)\\s+(?:for\\s+)?(.+)$").matcher(command.trim());if(!m.matches())return false;app=m.group(1).toLowerCase(Locale.ROOT).replace(" ","");term=m.group(2).trim();}
+ if(term.isEmpty()){reply("Please say what to search.");return true;}
+ try{
+ String encoded=android.net.Uri.encode(term);
+ Intent i;
+ switch(app){
+ case "youtube":
+ i=new Intent(Intent.ACTION_SEARCH).setPackage("com.google.android.youtube").putExtra(android.app.SearchManager.QUERY,term);
+ if(i.resolveActivity(getPackageManager())==null)i=new Intent(Intent.ACTION_VIEW,android.net.Uri.parse("https://www.youtube.com/results?search_query="+encoded)).setPackage("com.google.android.youtube");
+ break;
+ case "chrome":
+ i=new Intent(Intent.ACTION_VIEW,android.net.Uri.parse("https://www.google.com/search?q="+encoded)).setPackage("com.android.chrome");break;
+ case "google":
+ i=new Intent(Intent.ACTION_WEB_SEARCH).putExtra(android.app.SearchManager.QUERY,term);break;
+ case "spotify":
+ i=new Intent("android.media.action.MEDIA_PLAY_FROM_SEARCH").setPackage("com.spotify.music").putExtra(android.app.SearchManager.QUERY,term);break;
+ case "playstore":
+ i=new Intent(Intent.ACTION_VIEW,android.net.Uri.parse("market://search?q="+encoded)).setPackage("com.android.vending");break;
+ case "maps":
+ i=new Intent(Intent.ACTION_VIEW,android.net.Uri.parse("geo:0,0?q="+encoded));break;
+ case "instagram": case "gemini":
+ reply("Automatic search is not supported for "+app+". Opening the app instead.");
+ String pkg=app.equals("instagram")?"com.instagram.android":"com.google.android.apps.bard";
+ Intent launch=getPackageManager().getLaunchIntentForPackage(pkg);
+ if(launch!=null)startActivity(launch);else reply(app+" app not found.");
+ return true;
+ default:return false;
+ }
+ if(i.resolveActivity(getPackageManager())==null){reply("Search is unavailable for "+app+". Check if the app is installed.");return true;}
+ startActivity(i);reply("Searching "+app+" for "+term);
+ }catch(Exception e){reply("Could not start search in "+app+".");}
+ return true;
+ }
  boolean routeCommand(String original,String q){
- if(FridaySearch.search(this,original,this::reply))return true;
+ if(routeAppSearch(original))return true;
  if(q.startsWith("search for ")){String term=original.substring(11).trim();if(!term.isEmpty()){try{startActivity(new Intent(Intent.ACTION_WEB_SEARCH).putExtra(android.app.SearchManager.QUERY,term));reply("Searching Google");}catch(Exception e){reply("Search unavailable");}}return true;}
  if(q.equals("settings")||q.equals("open settings")||q.equals("phone settings")||q.equals("open phone settings")||q.equals("wifi settings")||q.equals("open wifi settings")||q.equals("bluetooth settings")||q.equals("open bluetooth settings")||q.equals("display settings")||q.equals("open display settings")||q.equals("sound settings")||q.equals("open sound settings")){
  String action=q.contains("wifi")?android.provider.Settings.ACTION_WIFI_SETTINGS:q.contains("bluetooth")?android.provider.Settings.ACTION_BLUETOOTH_SETTINGS:q.contains("display")?android.provider.Settings.ACTION_DISPLAY_SETTINGS:q.contains("sound")?android.provider.Settings.ACTION_SOUND_SETTINGS:android.provider.Settings.ACTION_SETTINGS;
