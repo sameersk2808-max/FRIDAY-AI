@@ -141,7 +141,7 @@ public class FridayAccess extends AccessibilityService {
  if(android.os.Build.VERSION.SDK_INT<24)return false;
  android.graphics.Rect b=new android.graphics.Rect();n.getBoundsInScreen(b);if(b.isEmpty())return false;
  android.graphics.Path p=new android.graphics.Path();p.moveTo(b.exactCenterX(),b.exactCenterY());
- return dispatchGesture(new GestureDescription.Builder().addStroke(new GestureDescription.StrokeDescription(p,0,80)).build(),null,null);
+ return dispatchGesture(new android.accessibilityservice.GestureDescription.Builder().addStroke(new android.accessibilityservice.GestureDescription.StrokeDescription(p,0,80)).build(),null,null);
 }
 private void tryYoutubeOcr(int token){
   if(android.os.Build.VERSION.SDK_INT<30)return;
