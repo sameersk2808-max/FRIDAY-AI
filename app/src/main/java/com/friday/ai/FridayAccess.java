@@ -93,7 +93,8 @@ public class FridayAccess extends AccessibilityService {
   StringBuilder fingerprint=new StringBuilder();
   for(AccessibilityNodeInfo n:candidates){android.graphics.Rect b=new android.graphics.Rect();n.getBoundsInScreen(b);fingerprint.append(n.getViewIdResourceName()).append("|").append(n.getText()).append("|").append(n.getContentDescription()).append("|").append(b.toShortString()).append(";");}
   String signature=fingerprint.toString(); if(!signature.isEmpty()&&signature.equals(last[0]))stable[0]++;else{last[0]=signature;stable[0]=1;}
-  if(candidates.size()>=rank&&stable[0]>=3&&attempts[0]<2){\n   attempts[0]++;
+  if(candidates.size()>=rank&&stable[0]>=3&&attempts[0]<2){
+   attempts[0]++;
    AccessibilityNodeInfo target=candidates.get(rank-1);
    boolean ok=target.performAction(AccessibilityNodeInfo.ACTION_CLICK);
    if(ok){clickedFingerprint=signature;diagnosticSummary="Click accepted; verifying "+app+" destination"+(" ("+pixelSummary+")");return true;}
