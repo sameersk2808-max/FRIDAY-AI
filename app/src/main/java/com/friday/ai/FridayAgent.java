@@ -17,7 +17,7 @@ public final class FridayAgent {
   }
   if(FridayCommands.handle(ctx,command,reply))return true;
   if(q.startsWith("agent ")){plan(ctx,command.substring(6).trim(),reply);return true;}
-  if(q.matches("scroll up|scroll down|back|go back|home|go home")){
+  if(q.matches("scroll up|scroll down|back|go back|home|go home|open notifications|show notifications|open quick settings|show quick settings|open recent apps|show recent apps")){
    FridayAccess service=FridayAccess.active;
    if(service==null)reply.accept("Enable FRIDAY accessibility first.");
    else if(!service.control(q))reply.accept("Could not perform "+q);
