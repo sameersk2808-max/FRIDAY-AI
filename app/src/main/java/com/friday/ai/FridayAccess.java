@@ -184,15 +184,18 @@ public class FridayAccess extends AccessibilityService {
   for(AccessibilityNodeInfo n:all){
    if(!n.isVisibleToUser()||!n.isEnabled())continue;
    String id=n.getViewIdResourceName();String cls=String.valueOf(n.getClassName());
-   if(!app.equals("chrome")&&(id==null||!id.startsWith(packageFor(app)+":id/")))continue;
+   if(!app.equals("chrome")&&!app.equals("youtube")&&(id==null||!id.startsWith(packageFor(app)+":id/")))continue;
    boolean title=app.equals("youtube")&&((id!=null&&(id.endsWith(":id/video_title")||id.endsWith(":id/video_info")||id.endsWith(":id/video_metadata"))&&n.getText()!=null)||(n.getContentDescription()!=null&&n.getContentDescription().toString().toLowerCase(java.util.Locale.ROOT).startsWith("video ")))||
     app.equals("spotify")&&id!=null&&id.endsWith(":id/track_info_view_title")||
     app.equals("playstore")&&id!=null&&id.endsWith(":id/li_title")||
     app.equals("maps")&&id!=null&&(id.endsWith(":id/place_name")||id.endsWith(":id/title"))&&insideClass(n,"RecyclerView")||
     app.equals("chrome")&&n.isHeading()&&n.getText()!=null&&n.getText().length()>2;
    if(!title)continue;
-   boolean youtubeDescribed=app.equals("youtube")&&n.getContentDescription()!=null&&n.getContentDescription().toString().trim().matches("(?is)^video\\\\b.{5,}");
-   if(container!=null&&!inside(n,container)&&!youtubeDescribed)continue;
+   // YouTube accessibility rows may omit resource IDs and vary by app version.
+   // The active root package is checked before candidate collection.
+   boolean youtubeDescribed=app.equals("youtube")&&n.getContentDescription()!=null&&n.getContentDescription().toString().trim().toLowerCase(java.util.Locale.ROOT).startsWith("video ");
+   if(container!=null&&!app.equals("youtube")&&!inside(n,container))continue;
+   if(app.equals("youtube")&&!youtubeDescribed&&(id==null||!id.startsWith(packageFor(app)+":id/")))continue;
    AccessibilityNodeInfo row=n;
    for(int j=0;j<4&&row!=null&&!row.isClickable();j++)row=row.getParent();
    if(row==null||!row.isClickable()||!row.isEnabled()||!row.isVisibleToUser())continue;
