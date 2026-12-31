@@ -83,7 +83,7 @@ public class FridayAccess extends AccessibilityService {
  private void diagnostic(String msg){android.util.Log.i("FridayDiagnostic",msg);}
  public void openFirst(String app,String term,int rank,java.util.function.Consumer<Boolean> done){
   final String pkg=app.equals("youtube")?"com.google.android.youtube":app.equals("chrome")?"com.android.chrome":app.equals("spotify")?"com.spotify.music":app.equals("playstore")?"com.android.vending":"com.google.android.apps.maps";
-  diagnosticSummary="waiting for app screen"; actionAccepted=false; ocrPending=false;ocrAttempted=false;ocrClicked=false; clickedFingerprint=""; beforeAddress=""; latestAddress=""; latestScreen=""; expectedTitle=""; pixelAvailable=false; lastPixelSample=0; pixelSummary="not sampled"; final String[] last={""}; final int[] stable={0}; final int[] attempts={0}; final int token=++generation; final long end=android.os.SystemClock.uptimeMillis()+20000;
+  diagnosticSummary="waiting for app screen"; actionAccepted=false; ocrPending=false;ocrAttempted=false;ocrClicked=false; clickedFingerprint=""; beforeAddress=""; latestAddress=""; latestScreen=""; expectedTitle=""; pixelAvailable=false; lastPixelSample=0; pixelSummary="not sampled"; final String[] last={""}; final int[] stable={0}; final int[] attempts={0}; final String[] firstYoutubeTitle={""}; final int[] youtubeScrolls={0}; final int token=++generation; final long end=android.os.SystemClock.uptimeMillis()+20000;
   Runnable poll=new Runnable(){public void run(){
    if(token!=generation){done.accept(false);return;}
    if(ocrPending){handler.postDelayed(this,400);return;}
@@ -93,22 +93,34 @@ public class FridayAccess extends AccessibilityService {
     if(app.equals("chrome")){latestAddress=address(root);if(!actionAccepted&&!latestAddress.isEmpty())beforeAddress=latestAddress;}
     if(!actionAccepted)samplePixels();
     if(actionAccepted){latestScreen=app+" root="+root.getClassName()+"; "+pixelSummary;if(verifyDestination(root,app,term)){diagnosticSummary=app.equals("youtube")&&expectedTitle.isEmpty()?"YouTube player screen opened; title and playback not verified":"Verified matching destination title in "+app+" after result "+rank;done.accept(true);return;}}
-    else if(clickFirst(root,app,term,rank,last,stable,attempts)){actionAccepted=true;}
+    else if(clickFirst(root,app,term,rank,last,stable,attempts,firstYoutubeTitle,youtubeScrolls)){actionAccepted=true;}
     else if(app.equals("youtube")&&rank==1&&attempts[0]==0&&!ocrAttempted&&android.os.SystemClock.uptimeMillis()+8000<end&&android.os.SystemClock.uptimeMillis()>=end-16000){ocrAttempted=true;tryYoutubeOcr(token);}
    }
    if(android.os.SystemClock.uptimeMillis()>=end){diagnosticSummary=actionAccepted?"Click accepted but destination not verified in "+app+"; addressChanged="+(!beforeAddress.isEmpty()&&!latestAddress.isEmpty()&&!beforeAddress.equals(latestAddress))+"; "+latestScreen:"No verified result row in "+app+"; no click after repeated checks; "+diagnosticSummary; diagnostic(app+" timeout");done.accept(false);return;}
    handler.postDelayed(this,400);
   }};handler.postDelayed(poll,700);
  }
- private boolean clickFirst(AccessibilityNodeInfo root,String app,String term,int rank,String[] last,int[] stable,int[] attempts){
+ private boolean clickFirst(AccessibilityNodeInfo root,String app,String term,int rank,String[] last,int[] stable,int[] attempts,String[] firstYoutubeTitle,int[] youtubeScrolls){
   java.util.ArrayList<AccessibilityNodeInfo> candidates=new java.util.ArrayList<>();
   collectCandidates(root,app,candidates);
   StringBuilder fingerprint=new StringBuilder();
   for(AccessibilityNodeInfo n:candidates){android.graphics.Rect b=new android.graphics.Rect();n.getBoundsInScreen(b);fingerprint.append(n.getViewIdResourceName()).append("|").append(n.getText()).append("|").append(n.getContentDescription()).append("|").append(b.toShortString()).append(";");}
   String signature=fingerprint.toString(); if(!signature.isEmpty()&&signature.equals(last[0]))stable[0]++;else{last[0]=signature;stable[0]=1;}
-  if(candidates.size()>=rank&&stable[0]>=3&&attempts[0]<2){
+  int targetIndex=rank-1;
+   if(app.equals("youtube")&&rank==2){
+    if(firstYoutubeTitle[0].isEmpty()&&!candidates.isEmpty())firstYoutubeTitle[0]=resultTitle(candidates.get(0),app);
+    targetIndex=-1;
+    if(!firstYoutubeTitle[0].isEmpty()){
+     for(int i=0;i<candidates.size();i++){String title=resultTitle(candidates.get(i),app);if(!title.isEmpty()&&!title.equals(firstYoutubeTitle[0])&&(i>0||youtubeScrolls[0]>0)){targetIndex=i;break;}}
+     if(targetIndex<0&&stable[0]>=3&&youtubeScrolls[0]<2){
+      java.util.ArrayList<AccessibilityNodeInfo> scrollNodes=new java.util.ArrayList<>();collect(root,scrollNodes,0);
+      for(AccessibilityNodeInfo n:scrollNodes){String id=n.getViewIdResourceName();if(id!=null&&id.endsWith(":id/results")&&n.isScrollable()&&n.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)){youtubeScrolls[0]++;last[0]="";stable[0]=0;diagnosticSummary="Scrolled YouTube results to find second organic video";return false;}}
+     }
+    }
+   }
+   if(targetIndex>=0&&targetIndex<candidates.size()&&stable[0]>=3&&attempts[0]<2){
    attempts[0]++;
-   AccessibilityNodeInfo target=candidates.get(rank-1);
+   AccessibilityNodeInfo target=candidates.get(targetIndex);
    expectedTitle=resultTitle(target,app);
    if(app.equals("chrome")&&expectedTitle.isEmpty()){java.util.ArrayList<AccessibilityNodeInfo> tmp=new java.util.ArrayList<>();collect(target,tmp,0);for(AccessibilityNodeInfo h:tmp)if(h.isHeading()&&h.getText()!=null){expectedTitle=normalized(h.getText());break;}}
    if(expectedTitle.isEmpty()&&!(app.equals("youtube")&&rank==1)){attempts[0]=2;diagnosticSummary="Result identity unavailable; no click.";return false;}
