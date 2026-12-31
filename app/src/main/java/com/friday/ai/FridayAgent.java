@@ -5,9 +5,15 @@ import java.util.function.Consumer;
 /** Shared command planning entry point. Execution remains permission-gated. */
 public final class FridayAgent {
  private FridayAgent(){}
+ private static long planGeneration=0;
+ private static boolean planning=false;
  public static boolean handle(Context ctx,String command,Consumer<String> reply){
   if(command==null||command.trim().isEmpty())return false;
   String q=command.trim().toLowerCase(Locale.ROOT);
+  if(q.matches("stop|cancel|stop agent|cancel agent")){
+   if(planning){planGeneration++;planning=false;reply.accept("Pending plan cancelled. Already started actions cannot be undone.");return true;}
+   if(q.contains("agent")){reply.accept("No pending agent plan.");return true;}
+  }
   if(FridayCommands.handle(ctx,command,reply))return true;
   if(q.startsWith("agent ")){plan(ctx,command.substring(6).trim(),reply);return true;}
   if(q.matches("scroll up|scroll down|back|go back|home|go home")){
@@ -24,11 +30,13 @@ public final class FridayAgent {
   if(activity==null){reply.accept("Open FRIDAY to connect Gemini planning.");return;}
   String key=activity.getPreferences(0).getString("gemini_key","");
   if(key.isEmpty()){reply.accept("Connect Gemini in FRIDAY settings first.");return;}
-  reply.accept("Planning…");
+  final long generation=++planGeneration;
+  planning=true;
+  reply.accept("Planning… Say cancel agent to cancel.");
   new Thread(()->{
    String planned=null;
    try{
-    java.net.URL url=new java.net.URL("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent");
+    java.net.URL url=new java.net.URL("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent");
     javax.net.ssl.HttpsURLConnection c=(javax.net.ssl.HttpsURLConnection)url.openConnection();
     c.setRequestMethod("POST");c.setRequestProperty("Content-Type","application/json");c.setRequestProperty("x-goog-api-key",key);c.setConnectTimeout(15000);c.setReadTimeout(30000);c.setDoOutput(true);
     String instruction="Convert the user request to ONE command: open [youtube|chrome|spotify|play store|maps] and search [query] and open first result, or second result, or third result. Only these five apps and ranks. Return plain command only. No other actions. User request: "+request;
@@ -39,6 +47,8 @@ public final class FridayAgent {
    }catch(Exception ignored){}
    final String result=planned;
    new android.os.Handler(android.os.Looper.getMainLooper()).post(()->{
+    if(generation!=planGeneration)return;
+    planning=false;
     if(result==null||result.length()>500||(result.contains("\n")||result.contains("\r"))||!result.toLowerCase(Locale.ROOT).matches("open (youtube|chrome|spotify|play store|maps) and search .+ and open (first|second|third) result")){
      reply.accept("Gemini could not produce a supported safe plan. No action taken.");return;
     }
