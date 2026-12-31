@@ -34,9 +34,33 @@ public final class FridayScreen {
   AccessibilityNodeInfo root=a.getRootInActiveWindow();if(root==null||self(root)){reply.accept("No external app screen available.");return;}
   List<AccessibilityNodeInfo> nodes=new ArrayList<>();walk(root,nodes,0);List<AccessibilityNodeInfo> matches=new ArrayList<>();
   for(AccessibilityNodeInfo n:nodes)if(usable(n)&&norm(label(n)).equals(norm(target)))matches.add(n);
-  if(matches.size()!=1){reply.accept(matches.isEmpty()?"No exact screen match for "+target:"Multiple screen matches; no tap performed.");return;}
+  if(matches.isEmpty()){ocrTap(a,root,target,reply);return;}
+  if(matches.size()!=1){reply.accept("Multiple screen matches; no tap performed.");return;}
   String pkg=String.valueOf(root.getPackageName()),before=signature(root);boolean ok=click(matches.get(0));if(!ok){reply.accept("Screen tap rejected.");return;}
   h.postDelayed(()->{AccessibilityNodeInfo after=a.getRootInActiveWindow();if(after!=null&&!self(after)&&(!pkg.equals(String.valueOf(after.getPackageName()))||!before.equals(signature(after))))reply.accept("Tap accepted; screen changed.");else reply.accept("Tap accepted; screen change not verified.");},1000);
+ }
+ static void ocrTap(FridayAccess a,AccessibilityNodeInfo root,String target,Consumer<String> reply){
+  if(Build.VERSION.SDK_INT<30){reply.accept("OCR tap needs Android 11 or newer.");return;}
+  String wanted=norm(target),before=signature(root),pkg=String.valueOf(root.getPackageName());
+  if(wanted.isEmpty()){reply.accept("No text target.");return;}
+  a.takeScreenshot(android.view.Display.DEFAULT_DISPLAY,a.getMainExecutor(),new AccessibilityService.TakeScreenshotCallback(){
+   public void onFailure(int e){reply.accept("OCR screenshot unavailable.");}
+   public void onSuccess(AccessibilityService.ScreenshotResult r){
+    Bitmap hw=null,b=null;try{hw=Bitmap.wrapHardwareBuffer(r.getHardwareBuffer(),r.getColorSpace());if(hw!=null)b=hw.copy(Bitmap.Config.ARGB_8888,false);}catch(Exception e){reply.accept("OCR screenshot unavailable.");return;}finally{if(hw!=null)hw.recycle();r.getHardwareBuffer().close();}
+    if(b==null){reply.accept("OCR screenshot unavailable.");return;}final Bitmap image=b;
+    com.google.mlkit.vision.text.TextRecognizer recognizer=com.google.mlkit.vision.text.TextRecognition.getClient(com.google.mlkit.vision.text.latin.TextRecognizerOptions.DEFAULT_OPTIONS);
+    recognizer.process(com.google.mlkit.vision.common.InputImage.fromBitmap(image,0)).addOnSuccessListener(t->{
+     List<Rect> hits=new ArrayList<>();for(com.google.mlkit.vision.text.Text.TextBlock block:t.getTextBlocks())for(com.google.mlkit.vision.text.Text.Line line:block.getLines())for(com.google.mlkit.vision.text.Text.Element e:line.getElements())if(norm(e.getText()).equals(wanted)&&e.getBoundingBox()!=null)hits.add(e.getBoundingBox());
+     if(hits.isEmpty())for(com.google.mlkit.vision.text.Text.TextBlock block:t.getTextBlocks())for(com.google.mlkit.vision.text.Text.Line line:block.getLines())if(norm(line.getText()).equals(wanted)&&line.getBoundingBox()!=null)hits.add(line.getBoundingBox());
+     AccessibilityNodeInfo current=a.getRootInActiveWindow();
+     if(hits.size()!=1||current==null||self(current)||!before.equals(signature(current))){reply.accept("OCR target missing, ambiguous, or screen changed; no tap.");return;}
+     Rect box=hits.get(0);if(!box.intersect(0,0,image.getWidth(),image.getHeight())||box.isEmpty()){reply.accept("Invalid OCR bounds; no tap.");return;}
+     Path p=new Path();p.moveTo(box.exactCenterX(),box.exactCenterY());GestureDescription g=new GestureDescription.Builder().addStroke(new GestureDescription.StrokeDescription(p,0,80)).build();
+     boolean accepted=a.dispatchGesture(g,new AccessibilityService.GestureResultCallback(){public void onCompleted(GestureDescription gesture){h.postDelayed(()->{AccessibilityNodeInfo after=a.getRootInActiveWindow();reply.accept(after!=null&&!self(after)&&(!pkg.equals(String.valueOf(after.getPackageName()))||!before.equals(signature(after)))?"OCR tap completed; screen changed.":"OCR tap completed; change not verified.");},1000);}public void onCancelled(GestureDescription gesture){reply.accept("OCR tap cancelled.");}},h);
+     if(!accepted)reply.accept("OCR tap rejected.");
+    }).addOnFailureListener(e->reply.accept("OCR recognition failed.")).addOnCompleteListener(t->{image.recycle();recognizer.close();});
+   }
+  });
  }
  static String signature(AccessibilityNodeInfo root){List<AccessibilityNodeInfo> ns=new ArrayList<>();walk(root,ns,0);StringBuilder b=new StringBuilder();for(AccessibilityNodeInfo n:ns)if(n.isVisibleToUser())b.append(n.getViewIdResourceName()).append('|').append(label(n)).append(';');return b.toString();}
  static void scroll(boolean forward,Consumer<String> reply){FridayAccess a=FridayAccess.active;if(a==null){reply.accept("Enable FRIDAY accessibility first.");return;}AccessibilityNodeInfo root=a.getRootInActiveWindow();if(root==null||self(root)){reply.accept("No external app screen available.");return;}List<AccessibilityNodeInfo> ns=new ArrayList<>();walk(root,ns,0);String before=signature(root);int action=forward?AccessibilityNodeInfo.ACTION_SCROLL_FORWARD:AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD;for(AccessibilityNodeInfo n:ns)if(usable(n)&&n.isScrollable()&&n.performAction(action)){h.postDelayed(()->{AccessibilityNodeInfo r=a.getRootInActiveWindow();reply.accept(r!=null&&!before.equals(signature(r))?"Scroll accepted; screen changed.":"Scroll accepted; change not verified.");},800);return;}reply.accept("No scrollable element accepted the action.");}
