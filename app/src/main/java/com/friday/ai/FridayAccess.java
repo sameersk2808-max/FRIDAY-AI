@@ -9,7 +9,10 @@ public class FridayAccess extends AccessibilityService {
   if(!m.matches()){
    java.util.regex.Matcher single=java.util.regex.Pattern.compile("(?i)^open (youtube|chrome|google) and search(?: for)? (.+)$").matcher(command.trim());
    if(!single.matches())return searchInstalled(ctx,command,reply);
-   String app=single.group(1).equalsIgnoreCase("youtube")?"youtube":"chrome";String term=single.group(2).trim();String e=android.net.Uri.encode(term);
+   String app=single.group(1).equalsIgnoreCase("youtube")?"youtube":"chrome";String term=single.group(2).trim();
+   java.util.regex.Matcher trailing=java.util.regex.Pattern.compile("(?i)^(.+?)\\s+(?:and\\s+)?(?:open|play)\\s+(?:the\\s+)?(first|1st|second|2nd|third|3rd)\\s+(result|video|link|song|app|place)$").matcher(term);
+   if(trailing.matches())return executeRankedSearch(ctx,"open "+app+" and search "+trailing.group(1).trim()+" play "+trailing.group(2)+" "+trailing.group(3),reply);
+   String e=android.net.Uri.encode(term);
    android.content.Intent i=new android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse(app.equals("youtube")?"https://www.youtube.com/results?search_query="+e:"https://www.google.com/search?q="+e)).setPackage(app.equals("youtube")?"com.google.android.youtube":"com.android.chrome");
    try{ctx.startActivity(i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));reply.accept("Search requested in "+app+"; results not verified.");}catch(Exception ex){reply.accept("Search unavailable in "+app);}return true;
   }
