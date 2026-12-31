@@ -16,7 +16,7 @@ public class FridayAccess extends AccessibilityService {
   else if(app.equals("spotify"))i=new android.content.Intent(android.content.Intent.ACTION_SEARCH).setPackage("com.spotify.music").putExtra(android.app.SearchManager.QUERY,term);
   else if(app.equals("playstore"))i=new android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse("market://search?q="+e)).setPackage("com.android.vending");
   else i=new android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse("geo:0,0?q="+e)).setPackage("com.google.android.apps.maps");
-  try{ctx.startActivity(i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));reply.accept("Searching "+app);service.openFirst(app,term,rank,ok->{if(!ok)reply.accept("Diagnostic: "+service.diagnosticSummary);});}catch(Exception ex){reply.accept("Search unavailable in "+app);}
+  try{ctx.startActivity(i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));reply.accept("Searching "+app);service.openFirst(app,term,rank,ok->{if(!ok)reply.accept(service.diagnosticSummary);});}catch(Exception ex){reply.accept("Search unavailable in "+app);}
   return true;
  }
  private final android.os.Handler handler=new android.os.Handler(android.os.Looper.getMainLooper());
@@ -35,34 +35,11 @@ public class FridayAccess extends AccessibilityService {
   }};handler.postDelayed(poll,700);
  }
  private boolean clickFirst(AccessibilityNodeInfo root,String app,String term,int rank){
-  java.util.ArrayList<AccessibilityNodeInfo> nodes=new java.util.ArrayList<>();
-  collect(root,nodes,0);
-  if(nodes.isEmpty())diagnostic(app+" no nodes");
-  java.util.ArrayList<AccessibilityNodeInfo> candidates=new java.util.ArrayList<>();
-  for(AccessibilityNodeInfo n:nodes){
-   CharSequence dc=n.getClassName();String di=n.getViewIdResourceName();android.util.Log.d("FridayDiagnosticNode",String.valueOf(dc)+" id="+di+" clickable="+n.isClickable());
-   CharSequence t=n.getText(),c=n.getContentDescription();String text=((t==null?"":t.toString())+" "+(c==null?"":c.toString())).trim();
-   String id=n.getViewIdResourceName();id=id==null?"":id.toLowerCase(java.util.Locale.ROOT);
-   String lower=text.toLowerCase(java.util.Locale.ROOT);
-   if(!n.isVisibleToUser()||text.length()<2||text.length()>350)continue;
-   String cls=String.valueOf(n.getClassName()).toLowerCase(java.util.Locale.ROOT);
-   boolean relevant=false;
-   for(String w:term.toLowerCase(java.util.Locale.ROOT).split("[^\\p{L}\\p{N}]+"))if(w.length()>2&&lower.contains(w)){relevant=true;break;}
-   boolean match;
-   if(app.equals("youtube"))match=relevant&&(id.endsWith("/video_title")||cls.contains("textview")||cls.contains("link"));
-   else if(app.equals("chrome"))match=(n.isHeading()||cls.contains("heading"))&&text.length()>4;
-   else if(app.equals("spotify"))match=relevant&&(cls.contains("textview")||cls.contains("link"));
-   else if(app.equals("playstore"))match=relevant&&(cls.contains("textview")||cls.contains("link"));
-   else match=relevant&&(cls.contains("textview")||cls.contains("link"));
-   if(!match)continue;
-   if(app.equals("chrome")&&lower.matches("(?i)^(all|videos|images|news|shopping|maps|more|tools|sign in|settings|feedback|about|privacy|terms|people also ask|see more|next|previous)$"))continue;
-   AccessibilityNodeInfo target=n;
-   for(int j=0;j<5&&target!=null&&!target.isClickable();j++)target=target.getParent();
-   if(target!=null&&target.isVisibleToUser()&&target.isEnabled()&&!candidates.contains(target))candidates.add(target);
-  }
-  diagnosticSummary="screen="+app+" nodes="+nodes.size()+" matches="+candidates.size(); if(candidates.isEmpty())return false;
-  candidates.sort((x,y)->{android.graphics.Rect a=new android.graphics.Rect(),b=new android.graphics.Rect();x.getBoundsInScreen(a);y.getBoundsInScreen(b);int v=Integer.compare(a.top,b.top);return v!=0?v:Integer.compare(a.left,b.left);});
-  if(candidates.size()<rank)return false; boolean clicked=candidates.get(rank-1).performAction(AccessibilityNodeInfo.ACTION_CLICK);diagnosticSummary+=", click="+clicked;return clicked;
+  // Fail closed: arbitrary text nodes and clickable ancestors do not prove
+  // result identity or ranking. Do not tap until an app-specific result
+  // adapter has been validated on the current UI.
+  diagnosticSummary="Result not verified for "+app+"; no automatic click";
+  return false;
  }
  private void collect(AccessibilityNodeInfo n,java.util.List<AccessibilityNodeInfo> out,int depth){if(n==null||depth>30||out.size()>1200)return;out.add(n);for(int i=0;i<n.getChildCount();i++)collect(n.getChild(i),out,depth+1);}
 
