@@ -22,7 +22,6 @@ void askAI(String question){String key=getPreferences(0).getString("gemini_key",
  String app,term;
  if(m.matches()){app=m.group(1).toLowerCase(Locale.ROOT).replace(" ","");term=m.group(2).trim();}
  else {m=java.util.regex.Pattern.compile("(?i)^(?:search|find)\\s+(?:on|in)\\s+(youtube|chrome|google|spotify|play\\s*store|instagram|maps|gemini)\\s+(?:for\\s+)?(.+)$").matcher(command.trim());if(!m.matches())return false;app=m.group(1).toLowerCase(Locale.ROOT).replace(" ","");term=m.group(2).trim();}
- if(!m.matches() && command.trim().toLowerCase(Locale.ROOT).startsWith("search for "))return false;
  if(term.isEmpty()){reply("Please say what to search.");return true;}
  try{
  String encoded=android.net.Uri.encode(term);
