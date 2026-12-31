@@ -126,7 +126,7 @@ public class FridayAccess extends AccessibilityService {
    AccessibilityNodeInfo target=candidates.get(targetIndex);
    expectedTitle=resultTitle(target,app);
    if(app.equals("chrome")&&expectedTitle.isEmpty()){java.util.ArrayList<AccessibilityNodeInfo> tmp=new java.util.ArrayList<>();collect(target,tmp,0);for(AccessibilityNodeInfo h:tmp)if(h.isHeading()&&h.getText()!=null){expectedTitle=normalized(h.getText());break;}}
-   if(expectedTitle.isEmpty()&&!(app.equals("youtube")&&rank==1)){attempts[0]=2;diagnosticSummary="Result identity unavailable; no click.";return false;}
+   if(expectedTitle.isEmpty()){attempts[0]=2;diagnosticSummary="Result identity unavailable; no click.";return false;}
    boolean ok;
    if(app.equals("chrome")){AccessibilityNodeInfo heading=chromeHeading(target);ok=heading!=null&&tapNode(heading);if(!ok)ok=target.performAction(AccessibilityNodeInfo.ACTION_CLICK);}
    else if(app.equals("youtube")){ok=tapNode(target);if(!ok)ok=target.performAction(AccessibilityNodeInfo.ACTION_CLICK);}
