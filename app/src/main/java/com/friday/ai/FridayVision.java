@@ -2,7 +2,7 @@ package com.friday.ai;
 import android.app.*;import android.content.*;import android.os.*;import android.hardware.display.*;import android.media.*;import android.media.projection.*;
 public class FridayVision extends Service {
  static volatile boolean active; MediaProjection projection; VirtualDisplay display; ImageReader reader; boolean captured;
- static void report(String message){MainActivity a=MainActivity.current;if(a!=null)a.runOnUiThread(()->a.reply(message));}
+ static void report(String message){MainActivity a=MainActivity.current;if(a!=null)a.runOnUiThread(()->{a.visionOn=active;a.reply(message);});}
  public int onStartCommand(Intent intent,int flags,int id){
   try{
    if(intent==null){stopSelf();return START_NOT_STICKY;}
@@ -14,9 +14,9 @@ public class FridayVision extends Service {
    if("stop".equals(intent.getAction())){active=false;stopSelf();return START_NOT_STICKY;}
    if(Build.VERSION.SDK_INT>=29)startForeground(72,n,android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION);else startForeground(72,n);
    if(projection!=null)return START_NOT_STICKY;
-   Intent data=intent.getParcelableExtra("data");if(data==null){stopSelf();return START_NOT_STICKY;}
+   Intent data=intent.getParcelableExtra("data");if(data==null){active=false;report("Screen capture permission data missing.");stopSelf();return START_NOT_STICKY;}
    MediaProjectionManager pm=(MediaProjectionManager)getSystemService(MEDIA_PROJECTION_SERVICE);
-   projection=pm.getMediaProjection(intent.getIntExtra("code",0),data); if(projection==null){report("Screen capture unavailable.");stopSelf();return START_NOT_STICKY;} active=true; report("Screen vision active.");
+   projection=pm.getMediaProjection(intent.getIntExtra("code",0),data); if(projection==null){active=false;report("Screen capture unavailable.");stopSelf();return START_NOT_STICKY;} active=true; report("Screen vision active.");
    projection.registerCallback(new MediaProjection.Callback(){public void onStop(){stopSelf();}},new Handler(Looper.getMainLooper()));
    android.util.DisplayMetrics dm=getResources().getDisplayMetrics();
    reader=ImageReader.newInstance(dm.widthPixels,dm.heightPixels,android.graphics.PixelFormat.RGBA_8888,2);
@@ -25,6 +25,6 @@ public class FridayVision extends Service {
   }catch(Exception e){active=false;report("Screen vision failed: "+e.getClass().getSimpleName());stopSelf();}
   return START_NOT_STICKY;
  }
- public void onDestroy(){boolean was=active;active=false;if(was)report("Screen vision off.");if(display!=null)display.release();if(projection!=null)projection.stop();if(reader!=null)reader.close();super.onDestroy();}
+ public void onDestroy(){boolean was=active;active=false;if(was)report("Screen vision off.");else {MainActivity a=MainActivity.current;if(a!=null)a.runOnUiThread(()->a.visionOn=false);}if(display!=null)display.release();if(projection!=null)projection.stop();if(reader!=null)reader.close();super.onDestroy();}
  public IBinder onBind(Intent i){return null;}
 }
