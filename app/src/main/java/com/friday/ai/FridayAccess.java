@@ -191,7 +191,8 @@ public class FridayAccess extends AccessibilityService {
     app.equals("maps")&&id!=null&&(id.endsWith(":id/place_name")||id.endsWith(":id/title"))&&insideClass(n,"RecyclerView")||
     app.equals("chrome")&&n.isHeading()&&n.getText()!=null&&n.getText().length()>2;
    if(!title)continue;
-   if(container!=null&&!inside(n,container))continue;
+   boolean youtubeDescribed=app.equals("youtube")&&n.getContentDescription()!=null&&n.getContentDescription().toString().trim().matches("(?is)^video\\\\b.{5,}");
+   if(container!=null&&!inside(n,container)&&!youtubeDescribed)continue;
    AccessibilityNodeInfo row=n;
    for(int j=0;j<4&&row!=null&&!row.isClickable();j++)row=row.getParent();
    if(row==null||!row.isClickable()||!row.isEnabled()||!row.isVisibleToUser())continue;
