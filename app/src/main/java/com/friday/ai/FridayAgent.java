@@ -10,6 +10,7 @@ public final class FridayAgent {
  public static boolean handle(Context ctx,String command,Consumer<String> reply){
   if(command==null||command.trim().isEmpty())return false;
   String q=command.trim().toLowerCase(Locale.ROOT);
+  if(q.matches("agent status|agent planning status")){reply.accept(planning?"Agent is planning. Say cancel agent to stop the pending plan.":"Agent is idle. No pending plan.");return true;}
   if(q.matches("stop|cancel|stop agent|cancel agent")){
    if(planning){planGeneration++;planning=false;reply.accept("Pending plan cancelled. Already started actions cannot be undone.");return true;}
    if(q.contains("agent")){reply.accept("No pending agent plan.");return true;}
@@ -30,6 +31,7 @@ public final class FridayAgent {
   if(activity==null){reply.accept("Open FRIDAY to connect Gemini planning.");return;}
   String key=activity.getPreferences(0).getString("gemini_key","");
   if(key.isEmpty()){reply.accept("Connect Gemini in FRIDAY settings first.");return;}
+  if(planning)reply.accept("Replacing the previous pending plan.");
   final long generation=++planGeneration;
   planning=true;
   reply.accept("Planning… Say cancel agent to cancel.");
