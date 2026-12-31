@@ -16,19 +16,20 @@ public class FridayAccess extends AccessibilityService {
   else if(app.equals("spotify"))i=new android.content.Intent(android.content.Intent.ACTION_SEARCH).setPackage("com.spotify.music").putExtra(android.app.SearchManager.QUERY,term);
   else if(app.equals("playstore"))i=new android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse("market://search?q="+e)).setPackage("com.android.vending");
   else i=new android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse("geo:0,0?q="+e)).setPackage("com.google.android.apps.maps");
-  try{ctx.startActivity(i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));reply.accept("Searching "+app);service.openFirst(app,term,rank,ok->{if(!ok)reply.accept("Could not identify the first result. Please open it manually.");});}catch(Exception ex){reply.accept("Search unavailable in "+app);}
+  try{ctx.startActivity(i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));reply.accept("Searching "+app);service.openFirst(app,term,rank,ok->{if(!ok)reply.accept("Diagnostic: "+service.diagnosticSummary);});}catch(Exception ex){reply.accept("Search unavailable in "+app);}
   return true;
  }
  private final android.os.Handler handler=new android.os.Handler(android.os.Looper.getMainLooper());
  private int generation;
+ private String diagnosticSummary="no matching app screen";
  private void diagnostic(String msg){android.util.Log.i("FridayDiagnostic",msg);}
  public void openFirst(String app,String term,int rank,java.util.function.Consumer<Boolean> done){
   final String pkg=app.equals("youtube")?"com.google.android.youtube":app.equals("chrome")?"com.android.chrome":app.equals("spotify")?"com.spotify.music":app.equals("playstore")?"com.android.vending":"com.google.android.apps.maps";
-  final int token=++generation; final long end=android.os.SystemClock.uptimeMillis()+12000;
+  diagnosticSummary="waiting for app screen"; final int token=++generation; final long end=android.os.SystemClock.uptimeMillis()+12000;
   Runnable poll=new Runnable(){public void run(){
    if(token!=generation){done.accept(false);return;}
    AccessibilityNodeInfo root=getRootInActiveWindow();
-   if(root!=null&&pkg.contentEquals(root.getPackageName())&&clickFirst(root,app,term,rank)){diagnostic(app+" result clicked");done.accept(true);return;}
+   if(root!=null)diagnosticSummary="screen="+root.getPackageName()+" expected="+pkg; if(root!=null&&pkg.contentEquals(root.getPackageName())&&clickFirst(root,app,term,rank)){diagnostic(app+" result clicked");done.accept(true);return;}
    if(android.os.SystemClock.uptimeMillis()>=end){diagnostic(app+" timeout root="+(root==null?"null":root.getPackageName()));done.accept(false);return;}
    handler.postDelayed(this,400);
   }};handler.postDelayed(poll,700);
@@ -60,9 +61,9 @@ public class FridayAccess extends AccessibilityService {
    for(int j=0;j<4&&target!=null&&!target.isClickable();j++)target=target.getParent();
    if(target!=null&&target.isVisibleToUser()&&target.isEnabled()&&!candidates.contains(target))candidates.add(target);
   }
-  if(candidates.isEmpty())return false;
+  diagnosticSummary="screen="+app+" nodes="+nodes.size()+" matches="+candidates.size(); if(candidates.isEmpty())return false;
   candidates.sort((x,y)->{android.graphics.Rect a=new android.graphics.Rect(),b=new android.graphics.Rect();x.getBoundsInScreen(a);y.getBoundsInScreen(b);int v=Integer.compare(a.top,b.top);return v!=0?v:Integer.compare(a.left,b.left);});
-  if(candidates.size()<rank)return false; return candidates.get(rank-1).performAction(AccessibilityNodeInfo.ACTION_CLICK);
+  if(candidates.size()<rank)return false; boolean clicked=candidates.get(rank-1).performAction(AccessibilityNodeInfo.ACTION_CLICK);diagnosticSummary+=", click="+clicked;return clicked;
  }
  private void collect(AccessibilityNodeInfo n,java.util.List<AccessibilityNodeInfo> out,int depth){if(n==null||depth>30||out.size()>1200)return;out.add(n);for(int i=0;i<n.getChildCount();i++)collect(n.getChild(i),out,depth+1);}
 
