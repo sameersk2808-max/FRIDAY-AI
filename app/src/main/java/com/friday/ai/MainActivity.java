@@ -15,9 +15,26 @@ public class MainActivity extends Activity {
  @JavascriptInterface public void configureAI(){runOnUiThread(()->{android.widget.EditText e=new android.widget.EditText(this);e.setSingleLine(true);e.setHint("Gemini API key");e.setInputType(129);new AlertDialog.Builder(this).setTitle("Gemini connection").setView(e).setPositiveButton("Save",(d,b)->{String k=e.getText().toString().trim();if(!k.isEmpty()){getPreferences(0).edit().putString("gemini_key",k).apply();reply("Gemini key saved. Ask me a question to test it.");}}).setNegativeButton("Cancel",null).setNeutralButton("Remove",(d,b)->{getPreferences(0).edit().remove("gemini_key").apply();reply("Gemini key removed.");}).show();});}
 void askAI(String question){String key=getPreferences(0).getString("gemini_key","");if(key.isEmpty()){reply("Gemini is not connected. Open Settings and tap AI connection to add your key.");return;}reply("Thinking…");new Thread(()->{String answer;try{java.net.URL u=new java.net.URL("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent");javax.net.ssl.HttpsURLConnection c=(javax.net.ssl.HttpsURLConnection)u.openConnection();c.setRequestMethod("POST");c.setRequestProperty("Content-Type","application/json");c.setRequestProperty("x-goog-api-key",key);c.setConnectTimeout(15000);c.setReadTimeout(30000);c.setDoOutput(true);org.json.JSONObject part=new org.json.JSONObject().put("text",question), content=new org.json.JSONObject().put("parts",new org.json.JSONArray().put(part)),body=new org.json.JSONObject().put("contents",new org.json.JSONArray().put(content));try(java.io.OutputStream o=c.getOutputStream()){o.write(body.toString().getBytes("UTF-8"));}int code=c.getResponseCode();if(code!=200){String detail="";try{org.json.JSONObject err=new org.json.JSONObject(new String(c.getErrorStream().readAllBytes(),"UTF-8"));detail=err.getJSONObject("error").optString("message");}catch(Exception ignored){}answer="Gemini request failed (HTTP "+code+")"+(detail.isEmpty()?". Check your connection or model access.":": "+detail);}else{java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream();try(java.io.InputStream in=c.getInputStream()){byte[] buf=new byte[4096];int n;while((n=in.read(buf))!=-1)out.write(buf,0,n);}org.json.JSONObject j=new org.json.JSONObject(out.toString("UTF-8"));answer=j.getJSONArray("candidates").getJSONObject(0).getJSONObject("content").getJSONArray("parts").getJSONObject(0).getString("text");}c.disconnect();}catch(Exception ex){answer="Gemini could not respond. Check your internet connection.";}final String result=answer;runOnUiThread(()->reply(result));}).start();}
  @JavascriptInterface public void handle(String s){runOnUiThread(()->{sHandle(FridayCommandNormalizer.normalize(s));});}
- void sHandle(String s){String q=s.toLowerCase(Locale.ROOT);if(q.equals("accessibility settings")||q.equals("open accessibility settings")){startActivity(new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS));reply("Enable FRIDAY in Accessibility settings.");return;}if(FridayAgent.handle(this,s,this::reply))return;if(routeCommand(s,q))return;if(q.contains("time"))reply(java.text.DateFormat.getTimeInstance().format(new Date()));else if(q.contains("date"))reply(java.text.DateFormat.getDateInstance().format(new Date()));else askAI(s);}
+ void sHandle(String s){String q=s.toLowerCase(Locale.ROOT);if(q.equals("accessibility settings")||q.equals("open accessibility settings")){startActivity(new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS));reply("Enable FRIDAY in Accessibility settings.");return;}if(routeLocalVoice(q))return;if(FridayAgent.handle(this,s,this::reply))return;if(routeCommand(s,q))return;if(q.contains("time"))reply(java.text.DateFormat.getTimeInstance().format(new Date()));else if(q.contains("date"))reply(java.text.DateFormat.getDateInstance().format(new Date()));else askAI(s);}
 
 
+
+ boolean routeLocalVoice(String q){
+ String v=q.toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N} ]"," ").replaceAll("\\s+"," ").trim();
+ if(v.matches("^(battery|battery entha|battery enta|battery kitni hai|battery percentage|బ్యాటరీ ఎంత|బ్యాటరీ ఎంత ఉంది|बैटरी कितनी है)$")){
+ android.os.BatteryManager bm=(android.os.BatteryManager)getSystemService(BATTERY_SERVICE);
+ int level=bm.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY);
+ reply(level>=0&&level<=100?"Battery "+level+" percent undi.":"Battery level unavailable.");return true;
+ }
+ String app=null;
+ if(v.matches("^(youtube|youtube app) (open|open cheyyi|open chey|open cheyi|open cheyyandi|khol[o]?|తెరువు|ఓపెన్ చేయి|ఓపెన్ చెయ్యి)$")||v.equals("యూట్యూబ్ ఓపెన్ చేయి"))app="com.google.android.youtube";
+ else if(v.matches("^(chrome|chrome app) (open|open cheyyi|open chey|open cheyi|open cheyyandi|kholo|తెరువు|ఓపెన్ చేయి|ఓపెన్ చెయ్యి)$"))app="com.android.chrome";
+ if(app==null)return false;
+ Intent launch=getPackageManager().getLaunchIntentForPackage(app);
+ if(launch==null)reply("App not found.");
+ else try{startActivity(launch);reply("Opening "+(app.equals("com.android.chrome")?"Chrome":"YouTube"));}catch(Exception e){reply("Could not open app.");}
+ return true;
+ }
  boolean routeAppSearch(String command){
  command=command.trim().replaceFirst("(?i)^youtube\\\\s+search\\\\s+","search on youtube for ");
  java.util.regex.Matcher m=java.util.regex.Pattern.compile("(?i)^(?:open\\s+)?(youtube|chrome|google|spotify|play\\s*store|instagram|maps|gemini)\\s+(?:and\\s+)?(?:search|find)(?:\\s+(?:for|about))?\\s+(.+)$").matcher(command.trim());
