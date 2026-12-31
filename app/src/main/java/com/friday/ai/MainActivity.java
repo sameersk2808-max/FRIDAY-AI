@@ -170,5 +170,4 @@ void askAI(String question){String key=getPreferences(0).getString("gemini_key",
  }
  String normalizeApp(String value){StringBuilder out=new StringBuilder();for(char c:value.toLowerCase(Locale.ROOT).toCharArray())if(Character.isLetterOrDigit(c))out.append(c);return out.toString();}
  void reply(String s){w.evaluateJavascript("show("+org.json.JSONObject.quote(s)+")",null);if(FridayVoice.active&&FridayVoice.instance!=null){if(!s.equals("Thinking…"))FridayVoice.instance.say(s);}else if(t!=null&&!s.equals("Thinking…"))t.speak(s,TextToSpeech.QUEUE_FLUSH,null,"friday");}
- public void onDestroy(){if(current==this)current=null;if(t!=null)t.shutdown();super.onDestroy();}
 }
