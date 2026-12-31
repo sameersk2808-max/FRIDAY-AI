@@ -41,17 +41,26 @@ public class FridayAccess extends AccessibilityService {
   java.util.ArrayList<AccessibilityNodeInfo> nodes=new java.util.ArrayList<>();
   collect(root,nodes,0);
   java.util.ArrayList<String> sample=new java.util.ArrayList<>();
+  int visible=0,scrollable=0;
   for(AccessibilityNodeInfo n:nodes){
+   if(!n.isVisibleToUser())continue;
+   visible++;
+   if(n.isScrollable())scrollable++;
    String id=n.getViewIdResourceName();
    String cls=String.valueOf(n.getClassName());
-   if(!n.isVisibleToUser()||id==null||(!n.isClickable()&&!n.isHeading()))continue;
+   if(id==null||id.isEmpty())continue;
    String shortId=id.substring(id.lastIndexOf('/')+1);
+   String lower=shortId.toLowerCase(java.util.Locale.ROOT);
+   if(!lower.matches(".*(result|video|track|song|title|item|card|place|link|listing).*"))continue;
    String shortClass=cls.substring(cls.lastIndexOf('.')+1);
-   String entry=shortId+":"+shortClass+(n.isClickable()?":C":":H");
+   AccessibilityNodeInfo p=n.getParent();
+   String parent=p==null?"none":String.valueOf(p.getClassName());
+   parent=parent.substring(parent.lastIndexOf('.')+1);
+   String entry=shortId+":"+shortClass+">"+parent+(n.isClickable()?":C":"")+(n.isHeading()?":H":"");
    if(!sample.contains(entry))sample.add(entry);
-   if(sample.size()>=12)break;
+   if(sample.size()>=16)break;
   }
-  diagnosticSummary="Result not verified for "+app+"; nodes="+nodes.size()+"; roles="+android.text.TextUtils.join(",",sample);
+  diagnosticSummary="Result not verified for "+app+"; nodes="+nodes.size()+"; visible="+visible+"; scrollable="+scrollable+"; resultRoles="+android.text.TextUtils.join(",",sample);
   return false;
  }
  private void collect(AccessibilityNodeInfo n,java.util.List<AccessibilityNodeInfo> out,int depth){if(n==null||depth>30||out.size()>1200)return;out.add(n);for(int i=0;i<n.getChildCount();i++)collect(n.getChild(i),out,depth+1);}
