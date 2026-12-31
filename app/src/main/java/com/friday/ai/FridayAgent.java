@@ -38,7 +38,7 @@ public final class FridayAgent {
    }catch(Exception ignored){}
    final String result=planned;
    new android.os.Handler(android.os.Looper.getMainLooper()).post(()->{
-    if(result==null||result.length()>500||result.contains("\\n")||!result.toLowerCase(Locale.ROOT).matches("open (youtube|chrome|spotify|play store|maps) and search .+ and open (first|second|third) result")){
+    if(result==null||result.length()>500||(result.contains("\n")||result.contains("\r"))||!result.toLowerCase(Locale.ROOT).matches("open (youtube|chrome|spotify|play store|maps) and search .+ and open (first|second|third) result")){
      reply.accept("Gemini could not produce a supported safe plan. No action taken.");return;
     }
     if(!FridayAccess.executeRankedSearch(ctx,result,reply))reply.accept("Plan not supported. No action taken.");
