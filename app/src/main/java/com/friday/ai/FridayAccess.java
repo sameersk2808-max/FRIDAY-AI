@@ -162,13 +162,19 @@ public class FridayAccess extends AccessibilityService {
  }
  private boolean tapYoutubeResult(AccessibilityNodeInfo row){
   if(android.os.Build.VERSION.SDK_INT<24||resultTitle(row,"youtube").isEmpty())return false;
-  android.graphics.Rect b=new android.graphics.Rect();row.getBoundsInScreen(b);
-  android.util.DisplayMetrics dm=getResources().getDisplayMetrics();
-  if(b.width()<dm.widthPixels*0.65f||b.height()<dm.heightPixels*0.12f)return false;
-  // Tap upper media area, not row center (which can hit title, channel or menu).
-  float x=b.left+b.width()*0.5f, y=b.top+b.height()*0.22f;
-  android.graphics.Path p=new android.graphics.Path();p.moveTo(x,y);
-  return dispatchGesture(new android.accessibilityservice.GestureDescription.Builder().addStroke(new android.accessibilityservice.GestureDescription.StrokeDescription(p,0,80)).build(),null,null);
+  java.util.ArrayList<AccessibilityNodeInfo> nodes=new java.util.ArrayList<>();collect(row,nodes,0);
+  android.graphics.Rect rb=new android.graphics.Rect();row.getBoundsInScreen(rb);
+  AccessibilityNodeInfo best=null;int bestArea=0;
+  for(AccessibilityNodeInfo n:nodes){
+   if(!n.isVisibleToUser())continue;
+   String id=String.valueOf(n.getViewIdResourceName()).toLowerCase(java.util.Locale.ROOT);
+   if(!(id.endsWith(":id/thumbnail")||id.endsWith(":id/thumbnail_image")||id.endsWith(":id/video_thumbnail")))continue;
+   android.graphics.Rect b=new android.graphics.Rect();n.getBoundsInScreen(b);
+   if(b.isEmpty()||!rb.contains(b)||b.width()<80||b.height()<45)continue;
+   int area=b.width()*b.height();if(area>bestArea){best=n;bestArea=area;}
+  }
+  if(best==null){diagnosticSummary="No explicit YouTube thumbnail node; no tap.";return false;}
+  return tapNode(best);
  }
  private boolean tapNode(AccessibilityNodeInfo n){
  if(android.os.Build.VERSION.SDK_INT<24)return false;
