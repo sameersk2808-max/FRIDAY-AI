@@ -46,20 +46,20 @@ public final class FridayAgent {
   },45000);
   new Thread(()->{
    String planned=null;
+   javax.net.ssl.HttpsURLConnection c=null;
    try{
     java.net.URL url=new java.net.URL("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent");
-    javax.net.ssl.HttpsURLConnection c=(javax.net.ssl.HttpsURLConnection)url.openConnection();
+    c=(javax.net.ssl.HttpsURLConnection)url.openConnection();
     c.setRequestMethod("POST");c.setRequestProperty("Content-Type","application/json");c.setRequestProperty("x-goog-api-key",key);c.setConnectTimeout(15000);c.setReadTimeout(30000);c.setDoOutput(true);
     String instruction="Convert the user request to ONE command: open [youtube|chrome|spotify|play store|maps] and search [query] and open first result, or second result, or third result. Only these five apps and ranks. Return plain command only. No other actions. User request: "+request;
     org.json.JSONObject body=new org.json.JSONObject().put("contents",new org.json.JSONArray().put(new org.json.JSONObject().put("parts",new org.json.JSONArray().put(new org.json.JSONObject().put("text",instruction)))));
     try(java.io.OutputStream out=c.getOutputStream()){out.write(body.toString().getBytes("UTF-8"));}
     if(c.getResponseCode()==200){try(java.io.InputStream in=c.getInputStream()){java.io.ByteArrayOutputStream buf=new java.io.ByteArrayOutputStream();byte[] chunk=new byte[4096];int n;while((n=in.read(chunk))!=-1)buf.write(chunk,0,n);String raw=buf.toString("UTF-8");planned=new org.json.JSONObject(raw).getJSONArray("candidates").getJSONObject(0).getJSONObject("content").getJSONArray("parts").getJSONObject(0).getString("text").trim();}}
-    c.disconnect();
-   }catch(Exception ignored){}
+   }catch(Exception ignored){}finally{if(c!=null)c.disconnect();}
    final String result=planned;
    new android.os.Handler(android.os.Looper.getMainLooper()).post(()->{
     if(generation!=planGeneration)return;
-    if(MainActivity.current!=activity){planning=false;deferredPlan=null;reply.accept("FRIDAY session changed. Plan discarded.");return;}
+    if(MainActivity.current!=activity){planning=false;deferredPlan=null;return;}
     planning=false;
     if(result==null||result.length()>500||(result.contains("\n")||result.contains("\r"))||!result.toLowerCase(Locale.ROOT).matches("open (youtube|chrome|spotify|play store|maps) and search .+ and open (first|second|third) result")){
      reply.accept("Gemini could not produce a supported safe plan. No action taken.");return;
