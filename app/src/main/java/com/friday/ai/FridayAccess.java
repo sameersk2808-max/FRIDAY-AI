@@ -225,7 +225,7 @@ private void tryYoutubeOcr(int token){
   if(app.equals("chrome")){AccessibilityNodeInfo h=chromeHeading(row);return h==null?"":normalized(h.getText());}
   java.util.ArrayList<AccessibilityNodeInfo> nodes=new java.util.ArrayList<>();collect(row,nodes,0);
   for(AccessibilityNodeInfo n:nodes){String id=n.getViewIdResourceName();if(identityId(app,id)&&n.getText()!=null&&!normalized(n.getText()).isEmpty())return normalized(n.getText());}
-  if(app.equals("youtube")&&isYoutubeDescription(row.getContentDescription())){String d=normalized(row.getContentDescription()).substring(6);return d.split(" \\| ")[0].trim();}
+  if(app.equals("youtube")&&isYoutubeDescription(row.getContentDescription())){String raw=row.getContentDescription().toString().trim();String d=normalized(raw);if(d.startsWith("video "))d=d.substring(6);String first=d.split(" \\| |, ")[0].trim();if(first.length()>=3&&!first.matches(".*\\\\d+:\\\\d{2}.*"))return first;}
   return "";
  }
  private boolean verifyDestination(AccessibilityNodeInfo root,String app,String term){
@@ -258,7 +258,10 @@ private void tryYoutubeOcr(int token){
  }
  private boolean isYoutubeDescription(CharSequence value){
  String d=normalized(value);
- return d.startsWith("video ")&&d.matches(".*\\\\d+:\\\\d{2}.*")&&!d.contains("go to channel")&&!d.contains("action menu")&&!d.contains("more options")&&!d.contains("sponsored")&&!d.startsWith("navigate up");
+ if(d.isEmpty()||d.startsWith("navigate up")||d.contains("go to channel")||d.contains("action menu")||d.contains("more options")||d.contains("sponsored")||d.contains("advertisement")||d.startsWith("shorts")||d.startsWith("playlist"))return false;
+ boolean duration=java.util.regex.Pattern.compile("(?:^|[^0-9])(?:\\d{1,2}:)?\\d{1,3}:\\d{2}(?:[^0-9]|$)").matcher(d).find();
+ boolean metadata=java.util.regex.Pattern.compile("\\b(views?|view count|premiered|streamed|uploaded|years? ago|months? ago|weeks? ago|days? ago|hours? ago)\\b").matcher(d).find();
+ return duration&&(d.startsWith("video ")||metadata);
 }
 private void collectCandidates(AccessibilityNodeInfo root,String app,java.util.List<AccessibilityNodeInfo> out){
   java.util.ArrayList<AccessibilityNodeInfo> all=new java.util.ArrayList<>();collect(root,all,0);
@@ -275,7 +278,7 @@ private void collectCandidates(AccessibilityNodeInfo root,String app,java.util.L
    if(!title)continue;
    // YouTube accessibility rows may omit resource IDs and vary by app version.
    // The active root package is checked before candidate collection.
-   boolean youtubeDescribed=app.equals("youtube")&&n.getContentDescription()!=null&&n.getContentDescription().toString().trim().toLowerCase(java.util.Locale.ROOT).startsWith("video ");
+   boolean youtubeDescribed=app.equals("youtube")&&isYoutubeDescription(n.getContentDescription());
    if(container!=null&&!app.equals("youtube")&&!inside(n,container))continue;
    
    AccessibilityNodeInfo row=n;
