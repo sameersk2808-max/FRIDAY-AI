@@ -49,7 +49,7 @@ void askAI(String question){String key=getPreferences(0).getString("gemini_key",
  }
  return false;
  }
- void sHandle(String s){String q=s.toLowerCase(Locale.ROOT);if(q.equals("accessibility settings")||q.equals("open accessibility settings")){startActivity(new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS));reply("Enable FRIDAY in Accessibility settings.");return;}if(routeLocalVoice(q))return;if(routeCommand(s,q))return;if(q.matches("(?:what(?: is|'s) )?(?:the )?(?:current )?time(?: is it)?")){reply(java.text.DateFormat.getTimeInstance().format(new Date()));return;}if(q.matches("(?:what(?: is|'s) )?(?:the )?(?:today'?s )?date(?: today)?")){reply(java.text.DateFormat.getDateInstance().format(new Date()));return;}if(FridayAgent.handle(this,s,this::reply))return;askAI(s);}
+ void sHandle(String s){String q=s.toLowerCase(Locale.ROOT);if(q.equals("accessibility settings")||q.equals("open accessibility settings")){startActivity(new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS));reply("Enable FRIDAY in Accessibility settings.");return;}if(routeLocalVoice(q))return;if(FridayScreen.route(s,this::reply))return;if(routeCommand(s,q))return;if(q.matches("(?:what(?: is|'s) )?(?:the )?(?:current )?time(?: is it)?")){reply(java.text.DateFormat.getTimeInstance().format(new Date()));return;}if(q.matches("(?:what(?: is|'s) )?(?:the )?(?:today'?s )?date(?: today)?")){reply(java.text.DateFormat.getDateInstance().format(new Date()));return;}if(FridayAgent.handle(this,s,this::reply))return;askAI(s);}
 
 
 
