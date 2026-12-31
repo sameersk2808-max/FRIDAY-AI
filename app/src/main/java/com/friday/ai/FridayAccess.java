@@ -84,7 +84,7 @@ public class FridayAccess extends AccessibilityService {
     if(actionAccepted){if(verifyDestination(root,app,term)){diagnosticSummary=app.equals("youtube")&&expectedTitle.isEmpty()?"YouTube player screen opened; title and playback not verified":"Verified matching destination title in "+app+" after result "+rank;done.accept(true);return;}}
     else if(clickFirst(root,app,term,rank,last,stable,attempts)){actionAccepted=true;}
    }
-   if(android.os.SystemClock.uptimeMillis()>=end){diagnosticSummary=actionAccepted?"Click accepted but destination not verified in "+app:"No verified result row in "+app+"; no click after repeated checks"; diagnostic(app+" timeout");done.accept(false);return;}
+   if(android.os.SystemClock.uptimeMillis()>=end){diagnosticSummary=actionAccepted?"Click accepted but destination not verified in "+app:"No verified result row in "+app+"; no click after repeated checks; "+diagnosticSummary; diagnostic(app+" timeout");done.accept(false);return;}
    handler.postDelayed(this,400);
   }};handler.postDelayed(poll,700);
  }
@@ -98,6 +98,7 @@ public class FridayAccess extends AccessibilityService {
    attempts[0]++;
    AccessibilityNodeInfo target=candidates.get(rank-1);
    expectedTitle=resultTitle(target,app);
+   if(app.equals("chrome")&&expectedTitle.isEmpty()){java.util.ArrayList<AccessibilityNodeInfo> tmp=new java.util.ArrayList<>();collect(target,tmp,0);for(AccessibilityNodeInfo h:tmp)if(h.isHeading()&&h.getText()!=null){expectedTitle=normalized(h.getText());break;}}
    if(expectedTitle.isEmpty()&&!(app.equals("youtube")&&rank==1)){attempts[0]=2;diagnosticSummary="Result identity unavailable; no click.";return false;}
    boolean ok=target.performAction(AccessibilityNodeInfo.ACTION_CLICK);
    if(ok){clickedFingerprint=signature;diagnosticSummary="Click accepted; verifying "+app+" destination"+(" ("+pixelSummary+")");return true;}
@@ -153,13 +154,20 @@ public class FridayAccess extends AccessibilityService {
   return false;
  }
  private String resultTitle(AccessibilityNodeInfo row,String app){
-  if(app.equals("chrome"))return "";
+  if(app.equals("chrome"))return normalized(row.getText());
   java.util.ArrayList<AccessibilityNodeInfo> nodes=new java.util.ArrayList<>();collect(row,nodes,0);
   for(AccessibilityNodeInfo n:nodes){String id=n.getViewIdResourceName();if(identityId(app,id)&&n.getText()!=null&&!normalized(n.getText()).isEmpty())return normalized(n.getText());}
   return "";
  }
  private boolean verifyDestination(AccessibilityNodeInfo root,String app,String term){
-  if(app.equals("chrome")||(expectedTitle.isEmpty()&&!app.equals("youtube")))return false;
+  if(app.equals("chrome")){
+   String current=address(root);
+   if(current.isEmpty()||beforeAddress.isEmpty()||current.equals(beforeAddress))return false;
+   String url=current.toLowerCase(java.util.Locale.ROOT);
+   if(url.contains("google.")&&(url.contains("/search")||url.contains("/url?")))return false;
+   return true;
+  }
+  if(expectedTitle.isEmpty()&&!app.equals("youtube"))return false;
   java.util.ArrayList<AccessibilityNodeInfo> nodes=new java.util.ArrayList<>();collect(root,nodes,0);
   boolean marker=false,exact=false;
   for(AccessibilityNodeInfo n:nodes){
@@ -195,11 +203,17 @@ public class FridayAccess extends AccessibilityService {
    // The active root package is checked before candidate collection.
    boolean youtubeDescribed=app.equals("youtube")&&n.getContentDescription()!=null&&n.getContentDescription().toString().trim().toLowerCase(java.util.Locale.ROOT).startsWith("video ");
    if(container!=null&&!app.equals("youtube")&&!inside(n,container))continue;
-   if(app.equals("youtube")&&!youtubeDescribed&&(id==null||!id.startsWith(packageFor(app)+":id/")))continue;
+   
    AccessibilityNodeInfo row=n;
    for(int j=0;j<4&&row!=null&&!row.isClickable();j++)row=row.getParent();
    if(row==null||!row.isClickable()||!row.isEnabled()||!row.isVisibleToUser())continue;
-   if(app.equals("chrome")&&(!insideClass(row,"WebView")||row==n))continue;
+   if(app.equals("chrome")){
+    if(!insideClass(n,"WebView"))continue;
+    // A heading may itself expose ACTION_CLICK, or its enclosing link may.
+    if(row==n&&!n.isClickable())continue;
+    String t=normalized(n.getText());
+    if(t.equals("search results")||t.equals("images")||t.equals("videos")||t.equals("news")||t.equals("people also ask")||t.equals("related searches"))continue;
+   }
    if(row==root)continue;
    if(!out.contains(row))out.add(row);
   }
