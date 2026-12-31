@@ -43,22 +43,21 @@ public class FridayAccess extends AccessibilityService {
    CharSequence dc=n.getClassName();String di=n.getViewIdResourceName();android.util.Log.d("FridayDiagnosticNode",String.valueOf(dc)+" id="+di+" clickable="+n.isClickable());
    CharSequence t=n.getText(),c=n.getContentDescription();String text=((t==null?"":t.toString())+" "+(c==null?"":c.toString())).trim();
    String id=n.getViewIdResourceName();id=id==null?"":id.toLowerCase(java.util.Locale.ROOT);
-   boolean match;
-   if(app.equals("youtube"))match=id.endsWith("/video_title")||text.toLowerCase(java.util.Locale.ROOT).startsWith("video ");
-   else if(app.equals("chrome"))match=n.getClassName()!=null&&n.getClassName().toString().contains("Link")&&!text.isEmpty()&&!text.matches("(?i)^(videos|images|news|shopping|maps|more|all)$");
-   else if(app.equals("spotify"))match=(id.endsWith("/track_title")||id.endsWith("/item_title"))&&!text.isEmpty();
-   else if(app.equals("playstore"))match=(id.endsWith("/li_title")||id.endsWith("/app_title"))&&!text.isEmpty();
-   else match=id.endsWith("/place_name")&&!text.isEmpty();
-   if(!match||text.isEmpty()||text.length()<2)continue;
    String lower=text.toLowerCase(java.util.Locale.ROOT);
-   if(app.equals("youtube")){
-    String[] words=term.toLowerCase(java.util.Locale.ROOT).split("[^\\p{L}\\p{N}]+");
-    boolean relevant=false;for(String w:words)if(w.length()>2&&lower.contains(w)){relevant=true;break;}
-    if(!relevant)continue;
-   }
+   if(!n.isVisibleToUser()||text.length()<2||text.length()>350)continue;
+   String cls=String.valueOf(n.getClassName()).toLowerCase(java.util.Locale.ROOT);
+   boolean relevant=false;
+   for(String w:term.toLowerCase(java.util.Locale.ROOT).split("[^\\p{L}\\p{N}]+"))if(w.length()>2&&lower.contains(w)){relevant=true;break;}
+   boolean match;
+   if(app.equals("youtube"))match=relevant&&(id.endsWith("/video_title")||cls.contains("textview")||cls.contains("link"));
+   else if(app.equals("chrome"))match=(n.isHeading()||cls.contains("heading"))&&text.length()>4;
+   else if(app.equals("spotify"))match=relevant&&(cls.contains("textview")||cls.contains("link"));
+   else if(app.equals("playstore"))match=relevant&&(cls.contains("textview")||cls.contains("link"));
+   else match=relevant&&(cls.contains("textview")||cls.contains("link"));
+   if(!match)continue;
    if(app.equals("chrome")&&lower.matches("(?i)^(all|videos|images|news|shopping|maps|more|tools|sign in|settings|feedback|about|privacy|terms|people also ask|see more|next|previous)$"))continue;
    AccessibilityNodeInfo target=n;
-   for(int j=0;j<4&&target!=null&&!target.isClickable();j++)target=target.getParent();
+   for(int j=0;j<5&&target!=null&&!target.isClickable();j++)target=target.getParent();
    if(target!=null&&target.isVisibleToUser()&&target.isEnabled()&&!candidates.contains(target))candidates.add(target);
   }
   diagnosticSummary="screen="+app+" nodes="+nodes.size()+" matches="+candidates.size(); if(candidates.isEmpty())return false;
