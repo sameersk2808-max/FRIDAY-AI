@@ -88,18 +88,18 @@ public class FridayAccess extends AccessibilityService {
   final String pkg=app.equals("youtube")?"com.google.android.youtube":app.equals("chrome")?"com.android.chrome":app.equals("spotify")?"com.spotify.music":app.equals("playstore")?"com.android.vending":"com.google.android.apps.maps";
   diagnosticSummary="waiting for app screen"; actionAccepted=false; ocrPending=false;ocrAttempted=false;ocrClicked=false; clickedFingerprint=""; beforeAddress=""; latestAddress=""; latestScreen=""; expectedTitle=""; pixelAvailable=false; lastPixelSample=0; pixelSummary="not sampled"; final String[] last={""}; final int[] stable={0}; final int[] attempts={0}; final String[] firstYoutubeTitle={""}; final int[] youtubeScrolls={0}; final int token=++generation; final long end=android.os.SystemClock.uptimeMillis()+20000;
   Runnable poll=new Runnable(){public void run(){
-   if(token!=generation){done.accept(false);return;}
-   if(ocrPending){handler.postDelayed(this,400);return;}
+   if(token!=generation)return;
+   if(ocrPending){if(android.os.SystemClock.uptimeMillis()>=end){generation++;ocrPending=false;diagnosticSummary="OCR timed out; no verified result.";done.accept(false);return;}handler.postDelayed(this,400);return;}
    if(ocrClicked){actionAccepted=true;ocrClicked=false;}
    AccessibilityNodeInfo root=getRootInActiveWindow();
    if(root!=null)diagnosticSummary="screen="+root.getPackageName()+" expected="+pkg; if(root!=null&&pkg.contentEquals(root.getPackageName())){
     if(app.equals("chrome")){latestAddress=address(root);if(!actionAccepted&&!latestAddress.isEmpty())beforeAddress=latestAddress;}
     if(!actionAccepted)samplePixels();
-    if(actionAccepted){latestScreen=app+" root="+root.getClassName()+"; "+pixelSummary;if(verifyDestination(root,app,term)){diagnosticSummary=app.equals("youtube")&&expectedTitle.isEmpty()?"YouTube player screen opened; title and playback not verified":"Verified matching destination title in "+app+" after result "+rank;done.accept(true);return;}}
+    if(actionAccepted){latestScreen=app+" root="+root.getClassName()+"; "+pixelSummary;if(verifyDestination(root,app,term)){diagnosticSummary=app.equals("youtube")&&expectedTitle.isEmpty()?"YouTube player screen opened; title and playback not verified":"Verified matching destination title in "+app+" after result "+rank;generation++;done.accept(true);return;}}
     else if(clickFirst(root,app,term,rank,last,stable,attempts,firstYoutubeTitle,youtubeScrolls)){actionAccepted=true;}
     else if(app.equals("youtube")&&rank==1&&attempts[0]==0&&!ocrAttempted&&android.os.SystemClock.uptimeMillis()+8000<end&&android.os.SystemClock.uptimeMillis()>=end-16000){ocrAttempted=true;tryYoutubeOcr(token);}
    }
-   if(android.os.SystemClock.uptimeMillis()>=end){diagnosticSummary=actionAccepted?"Click accepted but destination not verified in "+app+"; addressChanged="+(!beforeAddress.isEmpty()&&!latestAddress.isEmpty()&&!beforeAddress.equals(latestAddress))+"; "+latestScreen:"No verified result row in "+app+"; no click after repeated checks; "+diagnosticSummary; diagnostic(app+" timeout");done.accept(false);return;}
+   if(android.os.SystemClock.uptimeMillis()>=end){diagnosticSummary=actionAccepted?"Click accepted but destination not verified in "+app+"; addressChanged="+(!beforeAddress.isEmpty()&&!latestAddress.isEmpty()&&!beforeAddress.equals(latestAddress))+"; "+latestScreen:"No verified result row in "+app+"; no click after repeated checks; "+diagnosticSummary; diagnostic(app+" timeout");generation++;done.accept(false);return;}
    handler.postDelayed(this,400);
   }};handler.postDelayed(poll,700);
  }
@@ -336,7 +336,7 @@ private void collectCandidates(AccessibilityNodeInfo root,String app,java.util.L
  private boolean insideClass(AccessibilityNodeInfo n,String cls){for(AccessibilityNodeInfo p=n;p!=null;p=p.getParent())if(String.valueOf(p.getClassName()).endsWith(cls))return true;return false;}
  private void collect(AccessibilityNodeInfo n,java.util.List<AccessibilityNodeInfo> out,int depth){if(n==null||depth>30||out.size()>1200)return;out.add(n);for(int i=0;i<n.getChildCount();i++)collect(n.getChild(i),out,depth+1);}
 
- public void onServiceConnected(){super.onServiceConnected();android.accessibilityservice.AccessibilityServiceInfo info=getServiceInfo();info.flags|=android.accessibilityservice.AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS;setServiceInfo(info);active=this;} public void onAccessibilityEvent(AccessibilityEvent e){} public void onInterrupt(){} public void onDestroy(){active=null;super.onDestroy();}
+ public void onServiceConnected(){super.onServiceConnected();android.accessibilityservice.AccessibilityServiceInfo info=getServiceInfo();info.flags|=android.accessibilityservice.AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS;setServiceInfo(info);active=this;} public void onAccessibilityEvent(AccessibilityEvent e){} public void onInterrupt(){generation++;handler.removeCallbacksAndMessages(null);} public void onDestroy(){generation++;handler.removeCallbacksAndMessages(null);if(active==this)active=null;super.onDestroy();}
  public boolean control(String q){if(q.matches("open notifications|show notifications"))return performGlobalAction(GLOBAL_ACTION_NOTIFICATIONS);if(q.matches("open quick settings|show quick settings"))return performGlobalAction(GLOBAL_ACTION_QUICK_SETTINGS);if(q.matches("open recent apps|show recent apps"))return performGlobalAction(GLOBAL_ACTION_RECENTS);if(q.equals("back")||q.equals("go back"))return performGlobalAction(GLOBAL_ACTION_BACK);if(q.equals("home")||q.equals("go home"))return performGlobalAction(GLOBAL_ACTION_HOME);int a=q.equals("scroll down")?AccessibilityNodeInfo.ACTION_SCROLL_FORWARD:q.equals("scroll up")?AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD:0;return a!=0&&scroll(getRootInActiveWindow(),a,0);}
  private boolean scroll(AccessibilityNodeInfo n,int a,int d){if(n==null||d>30)return false;if(n.isScrollable()&&n.performAction(a))return true;for(int i=0;i<n.getChildCount();i++)if(scroll(n.getChild(i),a,d+1))return true;return false;}
 }
