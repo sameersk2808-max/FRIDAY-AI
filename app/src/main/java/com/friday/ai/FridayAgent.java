@@ -8,6 +8,7 @@ public final class FridayAgent {
  public static boolean handle(Context ctx,String command,Consumer<String> reply){
   if(command==null||command.trim().isEmpty())return false;
   String q=command.trim().toLowerCase(Locale.ROOT);
+  if(FridayCommands.handle(ctx,command,reply))return true;
   if(q.startsWith("agent ")){plan(ctx,command.substring(6).trim(),reply);return true;}
   if(q.matches("scroll up|scroll down|back|go back|home|go home")){
    FridayAccess service=FridayAccess.active;
