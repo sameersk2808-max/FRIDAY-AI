@@ -92,7 +92,7 @@ public class FridayAccess extends AccessibilityService {
    public void onSuccess(ScreenshotResult result){
     android.graphics.Bitmap bmp=null;
     try{bmp=android.graphics.Bitmap.wrapHardwareBuffer(result.getHardwareBuffer(),result.getColorSpace());
-     if(bmp!=null){android.graphics.Bitmap copy=bmp.copy(android.graphics.Bitmap.Config.ARGB_8888,false);android.graphics.Bitmap small=android.graphics.Bitmap.createScaledBitmap(copy,32,32,true);long hash=1;for(int y=0;y<32;y+=4)for(int x=0;x<32;x+=4)hash=31*hash+small.getPixel(x,y);pixelHash=hash;pixelAvailable=true;pixelSummary="local pixel sample available";if(small!=copy)small.recycle();copy.recycle();}
+     if(bmp!=null){android.graphics.Bitmap copy=bmp.copy(android.graphics.Bitmap.Config.ARGB_8888,false);try{android.graphics.Bitmap small=android.graphics.Bitmap.createScaledBitmap(copy,32,32,true);try{long hash=1;for(int y=0;y<32;y+=4)for(int x=0;x<32;x+=4)hash=31*hash+small.getPixel(x,y);pixelHash=hash;pixelAvailable=true;pixelSummary="local pixel sample available";}finally{if(small!=copy)small.recycle();}}finally{copy.recycle();}}
     }catch(Exception ignored){}finally{if(bmp!=null)bmp.recycle();result.getHardwareBuffer().close();}
    }
    public void onFailure(int code){pixelAvailable=false;pixelSummary="screenshot unavailable";}
