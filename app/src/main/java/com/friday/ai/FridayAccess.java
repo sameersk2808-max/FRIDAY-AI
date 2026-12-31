@@ -257,6 +257,7 @@ private void tryYoutubeOcr(int token){
   java.util.ArrayList<AccessibilityNodeInfo> nodes=new java.util.ArrayList<>();collect(row,nodes,0);
   for(AccessibilityNodeInfo n:nodes){String id=n.getViewIdResourceName();if(identityId(app,id)&&n.getText()!=null&&!normalized(n.getText()).isEmpty())return normalized(n.getText());}
   
+  if(app.equals("youtube")){for(AccessibilityNodeInfo n:nodes){CharSequence desc=n.getContentDescription();if(!isYoutubeDescription(desc))continue;String d=normalized(desc).replaceFirst("^video\\s+","");String first=d.split("\\s*[|•]\\s*|,")[0].trim();if(first.length()>=3)return first;}}
   return "";
  }
  private boolean verifyDestination(AccessibilityNodeInfo root,String app,String term){
@@ -338,7 +339,6 @@ private void collectCandidates(AccessibilityNodeInfo root,String app,java.util.L
  public void onServiceConnected(){super.onServiceConnected();android.accessibilityservice.AccessibilityServiceInfo info=getServiceInfo();info.flags|=android.accessibilityservice.AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS;setServiceInfo(info);active=this;} public void onAccessibilityEvent(AccessibilityEvent e){} public void onInterrupt(){} public void onDestroy(){active=null;super.onDestroy();}
  public boolean control(String q){if(q.equals("back")||q.equals("go back"))return performGlobalAction(GLOBAL_ACTION_BACK);if(q.equals("home")||q.equals("go home"))return performGlobalAction(GLOBAL_ACTION_HOME);int a=q.equals("scroll down")?AccessibilityNodeInfo.ACTION_SCROLL_FORWARD:q.equals("scroll up")?AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD:0;return a!=0&&scroll(getRootInActiveWindow(),a,0);}
  private boolean scroll(AccessibilityNodeInfo n,int a,int d){if(n==null||d>30)return false;if(n.isScrollable()&&n.performAction(a))return true;for(int i=0;i<n.getChildCount();i++)if(scroll(n.getChild(i),a,d+1))return true;return false;}
-  if(app.equals("youtube")){for(AccessibilityNodeInfo n:nodes){CharSequence desc=n.getContentDescription();if(!isYoutubeDescription(desc))continue;String d=normalized(desc).replaceFirst("^video\\s+","");String first=d.split("\\s*[|•]\\s*|,")[0].trim();if(first.length()>=3)return first;}}
 
   return "";
  }
