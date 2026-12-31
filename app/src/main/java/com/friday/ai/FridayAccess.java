@@ -38,7 +38,20 @@ public class FridayAccess extends AccessibilityService {
   // Fail closed: arbitrary text nodes and clickable ancestors do not prove
   // result identity or ranking. Do not tap until an app-specific result
   // adapter has been validated on the current UI.
-  diagnosticSummary="Result not verified for "+app+"; no automatic click";
+  java.util.ArrayList<AccessibilityNodeInfo> nodes=new java.util.ArrayList<>();
+  collect(root,nodes,0);
+  java.util.ArrayList<String> sample=new java.util.ArrayList<>();
+  for(AccessibilityNodeInfo n:nodes){
+   String id=n.getViewIdResourceName();
+   String cls=String.valueOf(n.getClassName());
+   if(!n.isVisibleToUser()||id==null||(!n.isClickable()&&!n.isHeading()))continue;
+   String shortId=id.substring(id.lastIndexOf('/')+1);
+   String shortClass=cls.substring(cls.lastIndexOf('.')+1);
+   String entry=shortId+":"+shortClass+(n.isClickable()?":C":":H");
+   if(!sample.contains(entry))sample.add(entry);
+   if(sample.size()>=12)break;
+  }
+  diagnosticSummary="Result not verified for "+app+"; nodes="+nodes.size()+"; roles="+android.text.TextUtils.join(",",sample);
   return false;
  }
  private void collect(AccessibilityNodeInfo n,java.util.List<AccessibilityNodeInfo> out,int depth){if(n==null||depth>30||out.size()>1200)return;out.add(n);for(int i=0;i<n.getChildCount();i++)collect(n.getChild(i),out,depth+1);}
