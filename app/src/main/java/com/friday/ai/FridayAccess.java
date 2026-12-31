@@ -71,8 +71,7 @@ public class FridayAccess extends AccessibilityService {
   return false;
  }
  private void collectCandidates(AccessibilityNodeInfo root,String app,java.util.List<AccessibilityNodeInfo> out){
-  java.util.ArrayList<AccessibilityNodeInfo> all=new java.util.ArrayList<>();collect(root,all,0);\n  java.util.IdentityHashMap<AccessibilityNodeInfo,Integer> order=new java.util.IdentityHashMap<>(); for(int i=0;i<all.size();i++)order.put(all.get(i),i);
-  String container=app.equals("youtube")?"results":app.equals("spotify")?"tracks_carousel_view":app.equals("maps")?"place_results":null;
+  java.util.ArrayList<AccessibilityNodeInfo> all=new java.util.ArrayList<>();collect(root,all,0);\n  String container=app.equals("youtube")?"results":app.equals("spotify")?"tracks_carousel_view":app.equals("maps")?"place_results":null;
   for(AccessibilityNodeInfo n:all){
    if(!n.isVisibleToUser()||!n.isEnabled())continue;
    String id=n.getViewIdResourceName();String cls=String.valueOf(n.getClassName());
