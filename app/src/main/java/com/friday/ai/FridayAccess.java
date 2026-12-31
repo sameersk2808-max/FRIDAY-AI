@@ -36,17 +36,16 @@ public class FridayAccess extends AccessibilityService {
   java.util.ArrayList<AccessibilityNodeInfo> nodes=new java.util.ArrayList<>();
   collect(root,nodes,0);
   java.util.ArrayList<AccessibilityNodeInfo> candidates=new java.util.ArrayList<>();
-  if(!app.equals("youtube")&&!app.equals("chrome"))return false;
   for(AccessibilityNodeInfo n:nodes){
    CharSequence t=n.getText(),c=n.getContentDescription();String text=((t==null?"":t.toString())+" "+(c==null?"":c.toString())).trim();
    String id=n.getViewIdResourceName();id=id==null?"":id.toLowerCase(java.util.Locale.ROOT);
    boolean match;
    if(app.equals("youtube"))match=id.endsWith("/video_title")||text.toLowerCase(java.util.Locale.ROOT).startsWith("video ");
    else if(app.equals("chrome"))match=n.getClassName()!=null&&n.getClassName().toString().contains("Link")&&!text.isEmpty()&&!text.matches("(?i)^(videos|images|news|shopping|maps|more|all)$");
-   else if(app.equals("spotify"))match=id.endsWith("/title")||id.endsWith("/track_title")||id.endsWith("/item_title");
-   else if(app.equals("playstore"))match=id.endsWith("/li_title")||id.endsWith("/app_title")||id.endsWith("/title");
-   else match=id.endsWith("/title")||id.endsWith("/place_name");
-   if(!match||text.isEmpty())continue;
+   else if(app.equals("spotify"))match=(id.endsWith("/track_title")||id.endsWith("/item_title"))&&!text.isEmpty();
+   else if(app.equals("playstore"))match=(id.endsWith("/li_title")||id.endsWith("/app_title"))&&!text.isEmpty();
+   else match=id.endsWith("/place_name")&&!text.isEmpty();
+   if(!match||text.isEmpty()||text.length()<2)continue;
    String lower=text.toLowerCase(java.util.Locale.ROOT);
    if(app.equals("youtube")){
     String[] words=term.toLowerCase(java.util.Locale.ROOT).split("[^\\p{L}\\p{N}]+");
