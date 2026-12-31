@@ -17,10 +17,12 @@ void askAI(String question){String key=getPreferences(0).getString("gemini_key",
 
 
  boolean routeAppSearch(String command){
+ command=command.trim().replaceFirst("(?i)^youtube\\\\s+search\\\\s+","search on youtube for ");
  java.util.regex.Matcher m=java.util.regex.Pattern.compile("(?i)^(?:open\\s+)?(youtube|chrome|google|spotify|play\\s*store|instagram|maps|gemini)\\s+(?:and\\s+)?(?:search|find)(?:\\s+(?:for|about))?\\s+(.+)$").matcher(command.trim());
  String app,term;
  if(m.matches()){app=m.group(1).toLowerCase(Locale.ROOT).replace(" ","");term=m.group(2).trim();}
  else {m=java.util.regex.Pattern.compile("(?i)^(?:search|find)\\s+(?:on|in)\\s+(youtube|chrome|google|spotify|play\\s*store|instagram|maps|gemini)\\s+(?:for\\s+)?(.+)$").matcher(command.trim());if(!m.matches())return false;app=m.group(1).toLowerCase(Locale.ROOT).replace(" ","");term=m.group(2).trim();}
+ if(!m.matches() && command.trim().toLowerCase(Locale.ROOT).startsWith("search for "))return false;
  if(term.isEmpty()){reply("Please say what to search.");return true;}
  try{
  String encoded=android.net.Uri.encode(term);
@@ -55,10 +57,7 @@ void askAI(String question){String key=getPreferences(0).getString("gemini_key",
  }
  boolean routeCommand(String original,String q){
  if(routeAppSearch(original))return true;
- String search=null; boolean yt=q.startsWith("youtube search ")||q.startsWith("search youtube ")||q.startsWith("search on youtube ")||q.startsWith("search youtube for ");
- if(yt)search=original.replaceFirst("(?i)^(youtube search|search youtube for|search youtube|search on youtube)\\s+","").trim();
- else if(q.startsWith("google search ")||q.startsWith("search google ")||q.startsWith("search google for ")||q.startsWith("search for "))search=original.replaceFirst("(?i)^(google search|search google for|search google|search for)\\s+","").trim();
- if(search!=null&&!search.isEmpty()){try{String url=(yt?"https://www.youtube.com/results?search_query=":"https://www.google.com/search?q=")+java.net.URLEncoder.encode(search,"UTF-8");startActivity(new Intent(Intent.ACTION_VIEW,android.net.Uri.parse(url)));reply("Searching "+(yt?"YouTube":"Google"));}catch(Exception e){reply("Search unavailable");}return true;}
+ if(q.startsWith("search for ")){String term=original.substring(11).trim();if(!term.isEmpty()){try{startActivity(new Intent(Intent.ACTION_WEB_SEARCH).putExtra(android.app.SearchManager.QUERY,term));reply("Searching Google");}catch(Exception e){reply("Search unavailable");}}return true;}
  if(q.equals("settings")||q.equals("open settings")||q.equals("phone settings")||q.equals("open phone settings")||q.equals("wifi settings")||q.equals("open wifi settings")||q.equals("bluetooth settings")||q.equals("open bluetooth settings")||q.equals("display settings")||q.equals("open display settings")||q.equals("sound settings")||q.equals("open sound settings")){
  String action=q.contains("wifi")?android.provider.Settings.ACTION_WIFI_SETTINGS:q.contains("bluetooth")?android.provider.Settings.ACTION_BLUETOOTH_SETTINGS:q.contains("display")?android.provider.Settings.ACTION_DISPLAY_SETTINGS:q.contains("sound")?android.provider.Settings.ACTION_SOUND_SETTINGS:android.provider.Settings.ACTION_SETTINGS;
  try{startActivity(new Intent(action));reply("Opening settings");}catch(Exception e){reply("Settings unavailable");}return true;}
