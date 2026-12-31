@@ -21,13 +21,14 @@ public class FridayAccess extends AccessibilityService {
  }
  private final android.os.Handler handler=new android.os.Handler(android.os.Looper.getMainLooper());
  private int generation;
+ private static final String[][] PACKAGES={{"youtube","com.google.android.youtube"},{"chrome","com.android.chrome"},{"spotify","com.spotify.music"},{"playstore","com.android.vending"},{"maps","com.google.android.apps.maps"}};
  private String diagnosticSummary="no matching app screen";
  private void diagnostic(String msg){android.util.Log.i("FridayDiagnostic",msg);}
  public void openFirst(String app,String term,int rank,java.util.function.Consumer<Boolean> done){
   final String pkg=app.equals("youtube")?"com.google.android.youtube":app.equals("chrome")?"com.android.chrome":app.equals("spotify")?"com.spotify.music":app.equals("playstore")?"com.android.vending":"com.google.android.apps.maps";
-  diagnosticSummary="waiting for app screen"; final int token=++generation; final long end=android.os.SystemClock.uptimeMillis()+12000;
+  diagnosticSummary="waiting for app screen"; final int token=++generation; final long end=android.os.SystemClock.uptimeMillis()+20000;
   Runnable poll=new Runnable(){public void run(){
-   if(token!=generation){done.accept(false);return;}
+   if(token!=generation)return;
    AccessibilityNodeInfo root=getRootInActiveWindow();
    if(root!=null)diagnosticSummary="screen="+root.getPackageName()+" expected="+pkg; if(root!=null&&pkg.contentEquals(root.getPackageName())&&clickFirst(root,app,term,rank)){diagnostic(app+" result clicked");done.accept(true);return;}
    if(android.os.SystemClock.uptimeMillis()>=end){diagnostic(app+" timeout root="+(root==null?"null":root.getPackageName()));done.accept(false);return;}
@@ -35,31 +36,6 @@ public class FridayAccess extends AccessibilityService {
   }};handler.postDelayed(poll,700);
  }
  private boolean clickFirst(AccessibilityNodeInfo root,String app,String term,int rank){
-  // Spotify only: exact normalized title, expected row parent and no guessing.
-  if(app.equals("spotify")){
-   java.util.ArrayList<AccessibilityNodeInfo> all=new java.util.ArrayList<>();
-   collect(root,all,0);
-   java.util.ArrayList<AccessibilityNodeInfo> rows=new java.util.ArrayList<>();
-   for(AccessibilityNodeInfo node:all){
-    String id=node.getViewIdResourceName();
-    if(!"com.spotify.music:id/track_info_view_title".equals(id)||!node.isVisibleToUser())continue;
-    String title=node.getText()==null?"":node.getText().toString().trim();
-    if(!title.equalsIgnoreCase(term.trim()))continue;
-    AccessibilityNodeInfo row=node.getParent();
-    if(row==null||!row.isClickable()||!row.isEnabled()||!row.isVisibleToUser())continue;
-    if(!rows.contains(row))rows.add(row);
-   }
-   // Only first result can be verified by exact query title; ranks beyond
-   // first need a complete ordered list, which is not available here.
-   if(rank==1&&rows.size()==1){
-    boolean ok=rows.get(0).performAction(AccessibilityNodeInfo.ACTION_CLICK);
-    diagnosticSummary=ok?"Spotify exact song opened":"Spotify click failed";
-    return ok;
-   }
-   diagnosticSummary="Result not verified for spotify; no automatic click";
-   return false;
-  }
-
   // Fail closed: arbitrary text nodes and clickable ancestors do not prove
   // result identity or ranking. Do not tap until an app-specific result
   // adapter has been validated on the current UI.
@@ -67,12 +43,14 @@ public class FridayAccess extends AccessibilityService {
   collect(root,nodes,0);
   java.util.ArrayList<String> sample=new java.util.ArrayList<>();
   int visible=0,scrollable=0;
+  java.util.ArrayList<String> classes=new java.util.ArrayList<>();
   for(AccessibilityNodeInfo n:nodes){
    if(!n.isVisibleToUser())continue;
    visible++;
    if(n.isScrollable())scrollable++;
    String id=n.getViewIdResourceName();
    String cls=String.valueOf(n.getClassName());
+   String c=cls.substring(cls.lastIndexOf('.')+1); if(!classes.contains(c)&&classes.size()<20)classes.add(c);
    if(id==null||id.isEmpty())continue;
    String shortId=id.substring(id.lastIndexOf('/')+1);
    String lower=shortId.toLowerCase(java.util.Locale.ROOT);
@@ -85,7 +63,7 @@ public class FridayAccess extends AccessibilityService {
    if(!sample.contains(entry))sample.add(entry);
    if(sample.size()>=16)break;
   }
-  diagnosticSummary="Result not verified for "+app+"; nodes="+nodes.size()+"; visible="+visible+"; scrollable="+scrollable+"; resultRoles="+android.text.TextUtils.join(",",sample);
+  diagnosticSummary="Result not verified for "+app+"; no automatic click; nodes="+nodes.size()+"; visible="+visible+"; scrollable="+scrollable+"; classes="+android.text.TextUtils.join(",",classes)+"; resultRoles="+android.text.TextUtils.join(",",sample);
   return false;
  }
  private void collect(AccessibilityNodeInfo n,java.util.List<AccessibilityNodeInfo> out,int depth){if(n==null||depth>30||out.size()>1200)return;out.add(n);for(int i=0;i<n.getChildCount();i++)collect(n.getChild(i),out,depth+1);}
