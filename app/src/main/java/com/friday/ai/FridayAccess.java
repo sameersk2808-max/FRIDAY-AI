@@ -6,7 +6,7 @@ public class FridayAccess extends AccessibilityService {
 
  static boolean executeRankedSearch(android.content.Context ctx,String command,java.util.function.Consumer<String> reply){
   java.util.regex.Matcher m=java.util.regex.Pattern.compile("(?i)^(?:open\\s+)?(youtube|chrome|google|spotify|play\\s*store|maps)\\s+(?:and\\s+)?(?:search|find)(?:\\s+(?:for|about))?\\s+(.+?)\\s+(?:and\\s+)?(?:open|play)\\s+(?:the\\s+)?(first|1st|second|2nd|third|3rd)\\s+(result|video|link|song|app|place)$").matcher(command.trim());
-  if(!m.matches())return false;
+  if(!m.matches())return searchInstalled(ctx,command,reply);
   String app=m.group(1).toLowerCase(java.util.Locale.ROOT).replace(" ","");if(app.equals("google"))app="chrome";
   String type=m.group(4).toLowerCase(java.util.Locale.ROOT);if(!validResultType(app,type)){reply.accept("Unsupported result type for "+app+"; no action taken.");return true;}
   String term=m.group(2).trim();int rank=m.group(3).equalsIgnoreCase("second")||m.group(3).equalsIgnoreCase("2nd")?2:m.group(3).equalsIgnoreCase("third")||m.group(3).equalsIgnoreCase("3rd")?3:1;FridayAccess service=active;
@@ -19,6 +19,41 @@ public class FridayAccess extends AccessibilityService {
   else i=new android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse("geo:0,0?q="+e)).setPackage("com.google.android.apps.maps");
   try{ctx.startActivity(i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));reply.accept("Searching "+app);service.openFirst(app,term,rank,ok->{reply.accept(service.diagnosticSummary);});}catch(Exception ex){reply.accept("Search unavailable in "+app);}
   return true;
+ }
+ static boolean searchInstalled(android.content.Context ctx,String command,java.util.function.Consumer<String> reply){
+  java.util.regex.Matcher m=java.util.regex.Pattern.compile("(?i)^open (.+?) and search(?: for)? (.+)$").matcher(command.trim());
+  if(!m.matches())return false;
+  android.content.pm.PackageManager pm=ctx.getPackageManager();
+  android.content.Intent launch=new android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_LAUNCHER);
+  java.util.List<android.content.pm.ResolveInfo> matches=new java.util.ArrayList<>();
+  for(android.content.pm.ResolveInfo r:pm.queryIntentActivities(launch,0))if(r.loadLabel(pm).toString().equalsIgnoreCase(m.group(1).trim()))matches.add(r);
+  if(matches.size()!=1){reply.accept("Installed app not uniquely identified; no action taken.");return true;}
+  String pkg=matches.get(0).activityInfo.packageName;FridayAccess service=active;
+  if(service==null){reply.accept("Enable FRIDAY accessibility first.");return true;}
+  android.content.Intent i=pm.getLaunchIntentForPackage(pkg);if(i==null){reply.accept("Cannot launch app.");return true;}
+  try{ctx.startActivity(i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));service.inputSearch(pkg,m.group(2).trim(),reply);}catch(Exception e){reply.accept("Cannot launch app.");}
+  return true;
+ }
+ private void inputSearch(String pkg,String term,java.util.function.Consumer<String> reply){
+  final int token=++generation;final long end=android.os.SystemClock.uptimeMillis()+12000;
+  handler.postDelayed(new Runnable(){boolean opened=false;public void run(){
+   if(token!=generation)return;
+   AccessibilityNodeInfo root=getRootInActiveWindow();
+   if(root!=null&&pkg.contentEquals(root.getPackageName())){
+    java.util.ArrayList<AccessibilityNodeInfo> all=new java.util.ArrayList<>();collect(root,all,0);
+    java.util.ArrayList<AccessibilityNodeInfo> fields=new java.util.ArrayList<>(),buttons=new java.util.ArrayList<>();
+    for(AccessibilityNodeInfo n:all){if(!n.isVisibleToUser()||!n.isEnabled())continue;
+     if(n.isEditable()&&n.getActionList().stream().anyMatch(a->a.getId()==AccessibilityNodeInfo.ACTION_SET_TEXT))fields.add(n);
+     String id=n.getViewIdResourceName();String desc=String.valueOf(n.getContentDescription());
+     if(n.isClickable()&&((id!=null&&id.endsWith(":id/search"))||desc.equalsIgnoreCase("search")))buttons.add(n);
+    }
+    if(fields.size()==1){AccessibilityNodeInfo field=fields.get(0);android.os.Bundle args=new android.os.Bundle();args.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,term);
+     if(field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT,args)){if(field.getActionList().stream().anyMatch(a->a.getId()==AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.getId())&&field.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.getId()))reply.accept("Search submitted.");else reply.accept("Text entered; submit manually.");}else reply.accept("Text entry failed; no action taken.");return;
+    }
+    if(!opened&&buttons.size()==1){opened=buttons.get(0).performAction(AccessibilityNodeInfo.ACTION_CLICK);}
+   }
+   if(android.os.SystemClock.uptimeMillis()>=end){reply.accept("Search field not uniquely identified; no text entered.");return;}handler.postDelayed(this,400);
+  }},500);
  }
  private static boolean validResultType(String app,String type){
   if(type.equals("result"))return true;
@@ -38,7 +73,7 @@ public class FridayAccess extends AccessibilityService {
  private void diagnostic(String msg){android.util.Log.i("FridayDiagnostic",msg);}
  public void openFirst(String app,String term,int rank,java.util.function.Consumer<Boolean> done){
   final String pkg=app.equals("youtube")?"com.google.android.youtube":app.equals("chrome")?"com.android.chrome":app.equals("spotify")?"com.spotify.music":app.equals("playstore")?"com.android.vending":"com.google.android.apps.maps";
-  diagnosticSummary="waiting for app screen"; actionAccepted=false; clickedFingerprint=""; beforeAddress=""; pixelAvailable=false; lastPixelSample=0; pixelSummary="not sampled"; final String[] last={""}; final int[] stable={0}; final int token=++generation; final long end=android.os.SystemClock.uptimeMillis()+20000;
+  diagnosticSummary="waiting for app screen"; actionAccepted=false; clickedFingerprint=""; beforeAddress=""; pixelAvailable=false; lastPixelSample=0; pixelSummary="not sampled"; final String[] last={""}; final int[] stable={0}; final int[] attempts={0}; final int token=++generation; final long end=android.os.SystemClock.uptimeMillis()+20000;
   Runnable poll=new Runnable(){public void run(){
    if(token!=generation){done.accept(false);return;}
    AccessibilityNodeInfo root=getRootInActiveWindow();
@@ -46,19 +81,19 @@ public class FridayAccess extends AccessibilityService {
     if(!actionAccepted&&app.equals("chrome"))beforeAddress=address(root);
     if(!actionAccepted)samplePixels();
     if(actionAccepted){if(verifyDestination(root,app,term)){diagnosticSummary="Verified "+app+" destination after result "+rank;done.accept(true);return;}}
-    else if(clickFirst(root,app,term,rank,last,stable)){actionAccepted=true;}
+    else if(clickFirst(root,app,term,rank,last,stable,attempts)){actionAccepted=true;}
    }
    if(android.os.SystemClock.uptimeMillis()>=end){diagnosticSummary=actionAccepted?"Click accepted but destination not verified in "+app:"No verified result row in "+app+"; no click after repeated checks"; diagnostic(app+" timeout");done.accept(false);return;}
    handler.postDelayed(this,400);
   }};handler.postDelayed(poll,700);
  }
- private boolean clickFirst(AccessibilityNodeInfo root,String app,String term,int rank,String[] last,int[] stable){
+ private boolean clickFirst(AccessibilityNodeInfo root,String app,String term,int rank,String[] last,int[] stable,int[] attempts){
   java.util.ArrayList<AccessibilityNodeInfo> candidates=new java.util.ArrayList<>();
   collectCandidates(root,app,candidates);
   StringBuilder fingerprint=new StringBuilder();
   for(AccessibilityNodeInfo n:candidates){android.graphics.Rect b=new android.graphics.Rect();n.getBoundsInScreen(b);fingerprint.append(n.getViewIdResourceName()).append("|").append(n.getText()).append("|").append(n.getContentDescription()).append("|").append(b.toShortString()).append(";");}
   String signature=fingerprint.toString(); if(!signature.isEmpty()&&signature.equals(last[0]))stable[0]++;else{last[0]=signature;stable[0]=1;}
-  if(candidates.size()>=rank&&stable[0]>=3){
+  if(candidates.size()>=rank&&stable[0]>=3&&attempts[0]<2){\n   attempts[0]++;
    AccessibilityNodeInfo target=candidates.get(rank-1);
    boolean ok=target.performAction(AccessibilityNodeInfo.ACTION_CLICK);
    if(ok){clickedFingerprint=signature;diagnosticSummary="Click accepted; verifying "+app+" destination"+(" ("+pixelSummary+")");return true;}
