@@ -6,7 +6,13 @@ public class FridayAccess extends AccessibilityService {
 
  static boolean executeRankedSearch(android.content.Context ctx,String command,java.util.function.Consumer<String> reply){
   java.util.regex.Matcher m=java.util.regex.Pattern.compile("(?i)^(?:open\\s+)?(youtube|chrome|google|spotify|play\\s*store|maps)\\s+(?:and\\s+)?(?:search|find)(?:\\s+(?:for|about))?\\s+(.+?)\\s+(?:and\\s+)?(?:open|play)\\s+(?:the\\s+)?(first|1st|second|2nd|third|3rd)\\s+(result|video|link|song|app|place)$").matcher(command.trim());
-  if(!m.matches())return searchInstalled(ctx,command,reply);
+  if(!m.matches()){
+   java.util.regex.Matcher single=java.util.regex.Pattern.compile("(?i)^open (youtube|chrome|google) and search(?: for)? (.+)$").matcher(command.trim());
+   if(!single.matches())return searchInstalled(ctx,command,reply);
+   String app=single.group(1).equalsIgnoreCase("youtube")?"youtube":"chrome";String term=single.group(2).trim();String e=android.net.Uri.encode(term);
+   android.content.Intent i=new android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse(app.equals("youtube")?"https://www.youtube.com/results?search_query="+e:"https://www.google.com/search?q="+e)).setPackage(app.equals("youtube")?"com.google.android.youtube":"com.android.chrome");
+   try{ctx.startActivity(i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));reply.accept("Search requested in "+app+"; results not verified.");}catch(Exception ex){reply.accept("Search unavailable in "+app);}return true;
+  }
   String app=m.group(1).toLowerCase(java.util.Locale.ROOT).replace(" ","");if(app.equals("google"))app="chrome";
   String type=m.group(4).toLowerCase(java.util.Locale.ROOT);if(!validResultType(app,type)){reply.accept("Unsupported result type for "+app+"; no action taken.");return true;}
   String term=m.group(2).trim();int rank=m.group(3).equalsIgnoreCase("second")||m.group(3).equalsIgnoreCase("2nd")?2:m.group(3).equalsIgnoreCase("third")||m.group(3).equalsIgnoreCase("3rd")?3:1;FridayAccess service=active;
@@ -219,7 +225,7 @@ private void tryYoutubeOcr(int token){
   if(app.equals("chrome")){AccessibilityNodeInfo h=chromeHeading(row);return h==null?"":normalized(h.getText());}
   java.util.ArrayList<AccessibilityNodeInfo> nodes=new java.util.ArrayList<>();collect(row,nodes,0);
   for(AccessibilityNodeInfo n:nodes){String id=n.getViewIdResourceName();if(identityId(app,id)&&n.getText()!=null&&!normalized(n.getText()).isEmpty())return normalized(n.getText());}
-  if(app.equals("youtube")&&isYoutubeDescription(row.getContentDescription()))return normalized(row.getContentDescription()).split(" \\| ")[0].trim();
+  if(app.equals("youtube")&&isYoutubeDescription(row.getContentDescription())){String d=normalized(row.getContentDescription()).substring(6);return d.split(" \\| ")[0].trim();}
   return "";
  }
  private boolean verifyDestination(AccessibilityNodeInfo root,String app,String term){
@@ -252,7 +258,7 @@ private void tryYoutubeOcr(int token){
  }
  private boolean isYoutubeDescription(CharSequence value){
  String d=normalized(value);
- return d.length()>12&&!d.contains("go to channel")&&!d.contains("action menu")&&!d.contains("more options")&&!d.contains("sponsored")&&!d.startsWith("navigate up");
+ return d.startsWith("video ")&&d.matches(".*\\\\d+:\\\\d{2}.*")&&!d.contains("go to channel")&&!d.contains("action menu")&&!d.contains("more options")&&!d.contains("sponsored")&&!d.startsWith("navigate up");
 }
 private void collectCandidates(AccessibilityNodeInfo root,String app,java.util.List<AccessibilityNodeInfo> out){
   java.util.ArrayList<AccessibilityNodeInfo> all=new java.util.ArrayList<>();collect(root,all,0);
@@ -261,7 +267,7 @@ private void collectCandidates(AccessibilityNodeInfo root,String app,java.util.L
    if(!n.isVisibleToUser()||!n.isEnabled())continue;
    String id=n.getViewIdResourceName();String cls=String.valueOf(n.getClassName());
    if(!app.equals("chrome")&&!app.equals("youtube")&&(id==null||!id.startsWith(packageFor(app)+":id/")))continue;
-   boolean title=app.equals("youtube")&&((id!=null&&(id.endsWith(":id/video_title")||id.endsWith(":id/video_info")||id.endsWith(":id/video_metadata"))&&n.getText()!=null)||(n.getContentDescription()!=null&&n.isClickable()&&inside(n,"results")&&isYoutubeDescription(n.getContentDescription())))||
+   boolean title=app.equals("youtube")&&((id!=null&&(id.endsWith(":id/video_title")||id.endsWith(":id/video_info")||id.endsWith(":id/video_metadata"))&&n.getText()!=null)||(n.getContentDescription()!=null&&n.isClickable()&&isYoutubeDescription(n.getContentDescription())))||
     app.equals("spotify")&&id!=null&&id.endsWith(":id/track_info_view_title")||
     app.equals("playstore")&&id!=null&&id.endsWith(":id/li_title")||
     app.equals("maps")&&id!=null&&(id.endsWith(":id/place_name")||id.endsWith(":id/title"))&&insideClass(n,"RecyclerView")||
