@@ -30,7 +30,7 @@ function draw(ms){
  var core=ctx.createRadialGradient(c,c,0,c,c,R*.23);core.addColorStop(0,'#fffce5');core.addColorStop(.3,'#ffe09a');core.addColorStop(1,'transparent');ctx.fillStyle=core;ctx.fillRect(c-R*.23,c-R*.23,R*.46,R*.46);
  if(!reduced)requestAnimationFrame(draw);
 }
-draw(0);if(!reduced)requestAnimationFrame(draw);
+if(reduced)draw(0);else requestAnimationFrame(draw);
 function show(s){document.getElementById('out').textContent=s}
 function send(){var q=document.getElementById('q');if(q.value.trim()){Friday.handle(q.value);q.value=''}}
 document.getElementById('send').onclick=send;
