@@ -14,9 +14,9 @@ public final class FridayAgent {
   String q=command.trim().toLowerCase(Locale.ROOT);
   if(q.matches("pause|pause agent")){paused=true;reply.accept("Agent paused.");return true;}
   if(q.matches("resume|resume agent")){paused=false;Runnable pending=deferredPlan;deferredPlan=null;if(pending!=null)pending.run();reply.accept("Agent resumed.");return true;}
-  if(q.matches("agent status|agent planning status")){reply.accept(planning?"Agent is planning. Say cancel agent to stop the pending plan.":"Agent is idle. No pending plan.");return true;}
+  if(q.matches("agent status|agent planning status")){reply.accept(paused?(deferredPlan!=null?"Agent paused; plan ready.":"Agent paused."):planning?"Agent is planning. Say cancel agent to stop the pending plan.":"Agent is idle. No pending plan.");return true;}
   if(q.matches("stop|cancel|stop agent|cancel agent")){
-   if(planning||deferredPlan!=null){planGeneration++;planning=false;deferredPlan=null;paused=false;reply.accept("Pending plan cancelled. Already started actions cannot be undone.");return true;}
+   if(planning||deferredPlan!=null||paused){planGeneration++;planning=false;deferredPlan=null;paused=false;reply.accept("Pending plan cancelled. Already started actions cannot be undone.");return true;}
    if(q.contains("agent")){reply.accept("No pending agent plan.");return true;}
   }
   if(FridayCommands.handle(ctx,command,reply))return true;
@@ -35,7 +35,8 @@ public final class FridayAgent {
   if(activity==null){reply.accept("Open FRIDAY to connect Gemini planning.");return;}
   String key=activity.getPreferences(0).getString("gemini_key","");
   if(key.isEmpty()){reply.accept("Connect Gemini in FRIDAY settings first.");return;}
-  if(planning)reply.accept("Replacing the previous pending plan.");
+  if(planning||deferredPlan!=null)reply.accept("Replacing the previous pending plan.");
+  deferredPlan=null;
   final long generation=++planGeneration;
   planning=true;
   reply.accept("Planning… Say cancel agent to cancel.");
@@ -58,7 +59,7 @@ public final class FridayAgent {
    final String result=planned;
    new android.os.Handler(android.os.Looper.getMainLooper()).post(()->{
     if(generation!=planGeneration)return;
-    if(MainActivity.current!=activity){planning=false;reply.accept("FRIDAY session changed. Plan discarded.");return;}
+    if(MainActivity.current!=activity){planning=false;deferredPlan=null;reply.accept("FRIDAY session changed. Plan discarded.");return;}
     planning=false;
     if(result==null||result.length()>500||(result.contains("\n")||result.contains("\r"))||!result.toLowerCase(Locale.ROOT).matches("open (youtube|chrome|spotify|play store|maps) and search .+ and open (first|second|third) result")){
      reply.accept("Gemini could not produce a supported safe plan. No action taken.");return;
