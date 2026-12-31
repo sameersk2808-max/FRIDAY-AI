@@ -36,7 +36,7 @@ public final class FridayAgent {
   new Thread(()->{
    String planned=null;
    try{
-    java.net.URL url=new java.net.URL("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent");
+    java.net.URL url=new java.net.URL("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent");
     javax.net.ssl.HttpsURLConnection c=(javax.net.ssl.HttpsURLConnection)url.openConnection();
     c.setRequestMethod("POST");c.setRequestProperty("Content-Type","application/json");c.setRequestProperty("x-goog-api-key",key);c.setConnectTimeout(15000);c.setReadTimeout(30000);c.setDoOutput(true);
     String instruction="Convert the user request to ONE command: open [youtube|chrome|spotify|play store|maps] and search [query] and open first result, or second result, or third result. Only these five apps and ranks. Return plain command only. No other actions. User request: "+request;
