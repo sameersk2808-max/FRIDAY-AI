@@ -24,17 +24,6 @@ public final class FridayScreen {
    public void onSuccess(AccessibilityService.ScreenshotResult r){
     Bitmap hw=null,b=null;try{hw=Bitmap.wrapHardwareBuffer(r.getHardwareBuffer(),r.getColorSpace());if(hw!=null)b=hw.copy(Bitmap.Config.ARGB_8888,false);}finally{if(hw!=null)hw.recycle();r.getHardwareBuffer().close();}
     if(b==null){reply.accept(prefix+String.join("; ",labels));return;}final Bitmap image=b;
-    if(target.matches(".*[\\u0C00-\\u0C7F].*")){
-     TeluguOcr.find(a,image,target,hits->{
-      try{
-       AccessibilityNodeInfo current=a.getRootInActiveWindow();
-       if(hits.size()!=1||current==null||self(current)||!before.equals(signature(current))){reply.accept("Telugu OCR target missing, ambiguous, or screen changed; no tap.");return;}
-       Rect box=hits.get(0);if(!box.intersect(0,0,image.getWidth(),image.getHeight())||box.isEmpty()){reply.accept("Invalid Telugu OCR bounds.");return;}
-       Path p=new Path();p.moveTo(box.exactCenterX(),box.exactCenterY());GestureDescription g=new GestureDescription.Builder().addStroke(new GestureDescription.StrokeDescription(p,0,80)).build();
-       if(!a.dispatchGesture(g,new AccessibilityService.GestureResultCallback(){public void onCompleted(GestureDescription gesture){h.postDelayed(()->{AccessibilityNodeInfo after=a.getRootInActiveWindow();reply.accept(after!=null&&!self(after)&&(!pkg.equals(String.valueOf(after.getPackageName()))||!before.equals(signature(after)))?"Telugu OCR tap completed; screen changed.":"Telugu OCR tap completed; change not verified.");},1000);}public void onCancelled(GestureDescription gesture){reply.accept("Telugu OCR tap cancelled.");}},h))reply.accept("Telugu OCR tap rejected.");
-      }finally{image.recycle();}
-     },error->{image.recycle();reply.accept(error);});return;
-    }
     com.google.mlkit.vision.text.TextRecognition.getClient(com.google.mlkit.vision.text.latin.TextRecognizerOptions.DEFAULT_OPTIONS).process(com.google.mlkit.vision.common.InputImage.fromBitmap(image,0)).addOnSuccessListener(t->{for(com.google.mlkit.vision.text.Text.TextBlock block:t.getTextBlocks())for(com.google.mlkit.vision.text.Text.Line line:block.getLines()){String s=line.getText().trim();if(!s.isEmpty()&&s.length()<=120)labels.add(s);}reply.accept(prefix+String.join("; ",new ArrayList<>(labels).subList(0,Math.min(15,labels.size()))));}).addOnFailureListener(e->reply.accept(prefix+String.join("; ",labels))).addOnCompleteListener(t->image.recycle());
    }
   });
