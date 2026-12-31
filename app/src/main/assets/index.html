@@ -53,8 +53,8 @@ document.getElementById('visionBtn').onclick=function(){closePanels();document.g
 document.querySelectorAll('.panel-back').forEach(function(b){b.onclick=closePanels});
 document.getElementById('aiConfig').onclick=function(){Friday.configureAI()};
 var lang=document.getElementById('voiceLanguage');
-lang.value=localStorage.getItem('fridayVoiceLanguage')||'en-IN';
-lang.onchange=function(){localStorage.setItem('fridayVoiceLanguage',lang.value);if(typeof Friday.setLanguage==='function')Friday.setLanguage(lang.value)};
+try{lang.value=localStorage.getItem('fridayVoiceLanguage')||'en-IN'}catch(e){lang.value='en-IN'}
+lang.onchange=function(){try{localStorage.setItem('fridayVoiceLanguage',lang.value)}catch(e){}if(typeof Friday.setLanguage==='function')Friday.setLanguage(lang.value)};
 if(typeof Friday.setLanguage==='function')Friday.setLanguage(lang.value);
 function goBack(){if(document.querySelector('.panel.open'))closePanels();else if(chatScreen.classList.contains('open')){chatScreen.classList.remove('open');document.activeElement.blur()}else return false;return true}
 document.addEventListener('keydown',function(e){if(e.key==='Escape'||e.key==='BrowserBack'){if(goBack())e.preventDefault()}});
