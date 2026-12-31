@@ -1,7 +1,8 @@
 package com.friday.ai;
 import android.app.*;import android.content.*;import android.os.*;import android.hardware.display.*;import android.media.*;import android.media.projection.*;
 public class FridayVision extends Service {
- MediaProjection projection; VirtualDisplay display; ImageReader reader; boolean captured;
+ static volatile boolean active; MediaProjection projection; VirtualDisplay display; ImageReader reader; boolean captured;
+ static void report(String message){MainActivity a=MainActivity.current;if(a!=null)a.runOnUiThread(()->a.reply(message));}
  public int onStartCommand(Intent intent,int flags,int id){
   try{
    if(intent==null){stopSelf();return START_NOT_STICKY;}
@@ -10,20 +11,20 @@ public class FridayVision extends Service {
    PendingIntent pi=PendingIntent.getService(this,9,stop,PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
    Notification.Builder b=Build.VERSION.SDK_INT>=26?new Notification.Builder(this,"vision"):new Notification.Builder(this);
    Notification n=b.setSmallIcon(android.R.drawable.ic_menu_view).setContentTitle("FRIDAY screen vision").setContentText("Screen capture active. Tap Stop to end.").addAction(new Notification.Action.Builder(null,"Stop",pi).build()).setOngoing(true).build();
-   if("stop".equals(intent.getAction())){stopSelf();return START_NOT_STICKY;}
+   if("stop".equals(intent.getAction())){active=false;stopSelf();return START_NOT_STICKY;}
    if(Build.VERSION.SDK_INT>=29)startForeground(72,n,android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION);else startForeground(72,n);
    if(projection!=null)return START_NOT_STICKY;
    Intent data=intent.getParcelableExtra("data");if(data==null){stopSelf();return START_NOT_STICKY;}
    MediaProjectionManager pm=(MediaProjectionManager)getSystemService(MEDIA_PROJECTION_SERVICE);
-   projection=pm.getMediaProjection(intent.getIntExtra("code",0),data);
+   projection=pm.getMediaProjection(intent.getIntExtra("code",0),data); if(projection==null){report("Screen capture unavailable.");stopSelf();return START_NOT_STICKY;} active=true; report("Screen vision active.");
    projection.registerCallback(new MediaProjection.Callback(){public void onStop(){stopSelf();}},new Handler(Looper.getMainLooper()));
    android.util.DisplayMetrics dm=getResources().getDisplayMetrics();
    reader=ImageReader.newInstance(dm.widthPixels,dm.heightPixels,android.graphics.PixelFormat.RGBA_8888,2);
    reader.setOnImageAvailableListener(r->{try(Image image=r.acquireLatestImage()){if(image!=null&&!captured){captured=true;MainActivity v=MainActivity.current;if(v!=null)v.runOnUiThread(()->v.reply("Screen frame captured locally: "+image.getWidth()+" × "+image.getHeight()));}}catch(Exception ignored){}},new Handler(Looper.getMainLooper()));
    display=projection.createVirtualDisplay("FRIDAY",dm.widthPixels,dm.heightPixels,dm.densityDpi,DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,reader.getSurface(),null,null);
-  }catch(Exception e){stopSelf();}
+  }catch(Exception e){active=false;report("Screen vision failed: "+e.getClass().getSimpleName());stopSelf();}
   return START_NOT_STICKY;
  }
- public void onDestroy(){if(display!=null)display.release();if(projection!=null)projection.stop();if(reader!=null)reader.close();super.onDestroy();}
+ public void onDestroy(){boolean was=active;active=false;if(was)report("Screen vision off.");if(display!=null)display.release();if(projection!=null)projection.stop();if(reader!=null)reader.close();super.onDestroy();}
  public IBinder onBind(Intent i){return null;}
 }
