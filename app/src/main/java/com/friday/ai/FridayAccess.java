@@ -24,21 +24,25 @@ public class FridayAccess extends AccessibilityService {
  private boolean actionAccepted;
  private String clickedFingerprint="";
  private String beforeAddress="";
+ private long lastPixelSample;
+ private long pixelHash;
+ private boolean pixelAvailable;
  private static final String[][] PACKAGES={{"youtube","com.google.android.youtube"},{"chrome","com.android.chrome"},{"spotify","com.spotify.music"},{"playstore","com.android.vending"},{"maps","com.google.android.apps.maps"}};
  private String diagnosticSummary="no matching app screen";
  private void diagnostic(String msg){android.util.Log.i("FridayDiagnostic",msg);}
  public void openFirst(String app,String term,int rank,java.util.function.Consumer<Boolean> done){
   final String pkg=app.equals("youtube")?"com.google.android.youtube":app.equals("chrome")?"com.android.chrome":app.equals("spotify")?"com.spotify.music":app.equals("playstore")?"com.android.vending":"com.google.android.apps.maps";
-  diagnosticSummary="waiting for app screen"; actionAccepted=false; clickedFingerprint=""; beforeAddress=""; final String[] last={""}; final int[] stable={0}; final int token=++generation; final long end=android.os.SystemClock.uptimeMillis()+20000;
+  diagnosticSummary="waiting for app screen"; actionAccepted=false; clickedFingerprint=""; beforeAddress=""; pixelAvailable=false; lastPixelSample=0; final String[] last={""}; final int[] stable={0}; final int token=++generation; final long end=android.os.SystemClock.uptimeMillis()+20000;
   Runnable poll=new Runnable(){public void run(){
    if(token!=generation)return;
    AccessibilityNodeInfo root=getRootInActiveWindow();
    if(root!=null)diagnosticSummary="screen="+root.getPackageName()+" expected="+pkg; if(root!=null&&pkg.contentEquals(root.getPackageName())){
     if(!actionAccepted&&app.equals("chrome"))beforeAddress=address(root);
+    if(!actionAccepted)samplePixels();
     if(actionAccepted){if(verifyDestination(root,app)){diagnosticSummary="Verified "+app+" destination after result "+rank;done.accept(true);return;}}
     else if(clickFirst(root,app,term,rank,last,stable)){actionAccepted=true;}
    }
-   if(android.os.SystemClock.uptimeMillis()>=end){diagnosticSummary=actionAccepted?"Click accepted but destination not verified in "+app:"No verified result row in "+app+"; no click"; diagnostic(app+" timeout");done.accept(false);return;}
+   if(android.os.SystemClock.uptimeMillis()>=end){diagnosticSummary=actionAccepted?"Click accepted but destination not verified in "+app:"No verified result row in "+app+"; no click after repeated checks"; diagnostic(app+" timeout");done.accept(false);return;}
    handler.postDelayed(this,400);
   }};handler.postDelayed(poll,700);
  }
@@ -51,7 +55,7 @@ public class FridayAccess extends AccessibilityService {
   if(candidates.size()>=rank&&stable[0]>=3){
    AccessibilityNodeInfo target=candidates.get(rank-1);
    boolean ok=target.performAction(AccessibilityNodeInfo.ACTION_CLICK);
-   if(ok){clickedFingerprint=signature;diagnosticSummary="Click accepted; verifying "+app+" destination";return true;}
+   if(ok){clickedFingerprint=signature;diagnosticSummary="Click accepted; verifying "+app+" destination"+(pixelAvailable?" (screen pixels sampled locally)":"");return true;}
   }
   java.util.ArrayList<AccessibilityNodeInfo> nodes=new java.util.ArrayList<>();
   collect(root,nodes,0);
@@ -79,6 +83,19 @@ public class FridayAccess extends AccessibilityService {
   }
   diagnosticSummary="Result not verified for "+app+"; no automatic click; nodes="+nodes.size()+"; visible="+visible+"; scrollable="+scrollable+"; stable="+stable[0]+"; candidates="+candidates.size()+"; classes="+android.text.TextUtils.join(",",classes)+"; resultRoles="+android.text.TextUtils.join(",",sample);
   return false;
+ }
+ private void samplePixels(){
+  if(android.os.Build.VERSION.SDK_INT<30||android.os.SystemClock.uptimeMillis()-lastPixelSample<1500)return;
+  lastPixelSample=android.os.SystemClock.uptimeMillis();
+  try{takeScreenshot(android.view.Display.DEFAULT_DISPLAY,getMainExecutor(),new TakeScreenshotCallback(){
+   public void onSuccess(ScreenshotResult result){
+    android.graphics.Bitmap bmp=null;
+    try{bmp=android.graphics.Bitmap.wrapHardwareBuffer(result.getHardwareBuffer(),result.getColorSpace());
+     if(bmp!=null){android.graphics.Bitmap small=android.graphics.Bitmap.createScaledBitmap(bmp,32,32,true);long hash=1;for(int y=0;y<32;y+=4)for(int x=0;x<32;x+=4)hash=31*hash+small.getPixel(x,y);pixelHash=hash;pixelAvailable=true;if(small!=bmp)small.recycle();}
+    }catch(Exception ignored){}finally{if(bmp!=null)bmp.recycle();result.getHardwareBuffer().close();}
+   }
+   public void onFailure(int code){pixelAvailable=false;}
+  });}catch(Exception ignored){pixelAvailable=false;}
  }
  private boolean verifyDestination(AccessibilityNodeInfo root,String app){
   java.util.ArrayList<AccessibilityNodeInfo> nodes=new java.util.ArrayList<>();collect(root,nodes,0);
