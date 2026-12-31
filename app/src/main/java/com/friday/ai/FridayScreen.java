@@ -48,20 +48,29 @@ public final class FridayScreen {
    public void onSuccess(AccessibilityService.ScreenshotResult r){
     Bitmap hw=null,b=null;try{hw=Bitmap.wrapHardwareBuffer(r.getHardwareBuffer(),r.getColorSpace());if(hw!=null)b=hw.copy(Bitmap.Config.ARGB_8888,false);}catch(Exception e){reply.accept("OCR screenshot unavailable.");return;}finally{if(hw!=null)hw.recycle();r.getHardwareBuffer().close();}
     if(b==null){reply.accept("OCR screenshot unavailable.");return;}final Bitmap image=b;
+    int width=image.getWidth(),height=image.getHeight();
+    if(wanted.codePoints().anyMatch(ch->Character.UnicodeBlock.of(ch)==Character.UnicodeBlock.TELUGU)){
+     TeluguOcr.find(a,image,wanted,hits->{try{dispatchOcr(a,pkg,before,hits,width,height,reply);}finally{image.recycle();}},e->{image.recycle();reply.accept(e);});
+     return;
+    }
     com.google.mlkit.vision.text.TextRecognizer recognizer=com.google.mlkit.vision.text.TextRecognition.getClient(com.google.mlkit.vision.text.latin.TextRecognizerOptions.DEFAULT_OPTIONS);
     recognizer.process(com.google.mlkit.vision.common.InputImage.fromBitmap(image,0)).addOnSuccessListener(t->{
      List<Rect> hits=new ArrayList<>();for(com.google.mlkit.vision.text.Text.TextBlock block:t.getTextBlocks())for(com.google.mlkit.vision.text.Text.Line line:block.getLines())for(com.google.mlkit.vision.text.Text.Element e:line.getElements())if(norm(e.getText()).equals(wanted)&&e.getBoundingBox()!=null)hits.add(e.getBoundingBox());
      if(hits.isEmpty())for(com.google.mlkit.vision.text.Text.TextBlock block:t.getTextBlocks())for(com.google.mlkit.vision.text.Text.Line line:block.getLines())if(norm(line.getText()).equals(wanted)&&line.getBoundingBox()!=null)hits.add(line.getBoundingBox());
-     AccessibilityNodeInfo current=a.getRootInActiveWindow();
-     if(hits.size()!=1||current==null||self(current)||!before.equals(signature(current))){reply.accept("OCR target missing, ambiguous, or screen changed; no tap.");return;}
-     Rect box=hits.get(0);if(!box.intersect(0,0,image.getWidth(),image.getHeight())||box.isEmpty()){reply.accept("Invalid OCR bounds; no tap.");return;}
-     Path p=new Path();p.moveTo(box.exactCenterX(),box.exactCenterY());GestureDescription g=new GestureDescription.Builder().addStroke(new GestureDescription.StrokeDescription(p,0,80)).build();
-     boolean accepted=a.dispatchGesture(g,new AccessibilityService.GestureResultCallback(){public void onCompleted(GestureDescription gesture){h.postDelayed(()->{AccessibilityNodeInfo after=a.getRootInActiveWindow();reply.accept(after!=null&&!self(after)&&(!pkg.equals(String.valueOf(after.getPackageName()))||!before.equals(signature(after)))?"OCR tap completed; screen changed.":"OCR tap completed; change not verified.");},1000);}public void onCancelled(GestureDescription gesture){reply.accept("OCR tap cancelled.");}},h);
-     if(!accepted)reply.accept("OCR tap rejected.");
+     dispatchOcr(a,pkg,before,hits,width,height,reply);
     }).addOnFailureListener(e->reply.accept("OCR recognition failed.")).addOnCompleteListener(t->{image.recycle();recognizer.close();});
    }
   });
  }
+ static void dispatchOcr(FridayAccess a,String pkg,String before,List<Rect> hits,int width,int height,Consumer<String> reply){
+     AccessibilityNodeInfo current=a.getRootInActiveWindow();
+     if(hits.size()!=1||current==null||self(current)||!before.equals(signature(current))){reply.accept("OCR target missing, ambiguous, or screen changed; no tap.");return;}
+     Rect box=hits.get(0);if(!box.intersect(0,0,width,height)||box.isEmpty()){reply.accept("Invalid OCR bounds; no tap.");return;}
+     Path p=new Path();p.moveTo(box.exactCenterX(),box.exactCenterY());GestureDescription g=new GestureDescription.Builder().addStroke(new GestureDescription.StrokeDescription(p,0,80)).build();
+     boolean accepted=a.dispatchGesture(g,new AccessibilityService.GestureResultCallback(){public void onCompleted(GestureDescription gesture){h.postDelayed(()->{AccessibilityNodeInfo after=a.getRootInActiveWindow();reply.accept(after!=null&&!self(after)&&(!pkg.equals(String.valueOf(after.getPackageName()))||!before.equals(signature(after)))?"OCR tap completed; screen changed.":"OCR tap completed; change not verified.");},1000);}public void onCancelled(GestureDescription gesture){reply.accept("OCR tap cancelled.");}},h);
+     if(!accepted)reply.accept("OCR tap rejected.");
+ }
+
  static String signature(AccessibilityNodeInfo root){List<AccessibilityNodeInfo> ns=new ArrayList<>();walk(root,ns,0);StringBuilder b=new StringBuilder();for(AccessibilityNodeInfo n:ns)if(n.isVisibleToUser())b.append(n.getViewIdResourceName()).append('|').append(label(n)).append(';');return b.toString();}
  static void swipeScroll(FridayAccess a,boolean forward,String pkg,String before,Consumer<String> reply){
   AccessibilityNodeInfo root=a.getRootInActiveWindow();
