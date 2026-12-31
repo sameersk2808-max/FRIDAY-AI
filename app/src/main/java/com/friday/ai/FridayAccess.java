@@ -16,23 +16,25 @@ public class FridayAccess extends AccessibilityService {
   else if(app.equals("spotify"))i=new android.content.Intent(android.content.Intent.ACTION_SEARCH).setPackage("com.spotify.music").putExtra(android.app.SearchManager.QUERY,term);
   else if(app.equals("playstore"))i=new android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse("market://search?q="+e)).setPackage("com.android.vending");
   else i=new android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse("geo:0,0?q="+e)).setPackage("com.google.android.apps.maps");
-  try{ctx.startActivity(i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));reply.accept("Searching "+app);service.openFirst(app,term,rank,ok->{if(ok)reply.accept(service.diagnosticSummary);else reply.accept(service.diagnosticSummary);});}catch(Exception ex){reply.accept("Search unavailable in "+app);}
+  try{ctx.startActivity(i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));reply.accept("Searching "+app);service.openFirst(app,term,rank,ok->{reply.accept(service.diagnosticSummary);});}catch(Exception ex){reply.accept("Search unavailable in "+app);}
   return true;
  }
  private final android.os.Handler handler=new android.os.Handler(android.os.Looper.getMainLooper());
  private int generation;
  private boolean actionAccepted;
  private String clickedFingerprint="";
+ private String beforeAddress="";
  private static final String[][] PACKAGES={{"youtube","com.google.android.youtube"},{"chrome","com.android.chrome"},{"spotify","com.spotify.music"},{"playstore","com.android.vending"},{"maps","com.google.android.apps.maps"}};
  private String diagnosticSummary="no matching app screen";
  private void diagnostic(String msg){android.util.Log.i("FridayDiagnostic",msg);}
  public void openFirst(String app,String term,int rank,java.util.function.Consumer<Boolean> done){
   final String pkg=app.equals("youtube")?"com.google.android.youtube":app.equals("chrome")?"com.android.chrome":app.equals("spotify")?"com.spotify.music":app.equals("playstore")?"com.android.vending":"com.google.android.apps.maps";
-  diagnosticSummary="waiting for app screen"; actionAccepted=false; clickedFingerprint=""; final String[] last={""}; final int[] stable={0}; final int token=++generation; final long end=android.os.SystemClock.uptimeMillis()+20000;
+  diagnosticSummary="waiting for app screen"; actionAccepted=false; clickedFingerprint=""; beforeAddress=""; final String[] last={""}; final int[] stable={0}; final int token=++generation; final long end=android.os.SystemClock.uptimeMillis()+20000;
   Runnable poll=new Runnable(){public void run(){
    if(token!=generation)return;
    AccessibilityNodeInfo root=getRootInActiveWindow();
    if(root!=null)diagnosticSummary="screen="+root.getPackageName()+" expected="+pkg; if(root!=null&&pkg.contentEquals(root.getPackageName())){
+    if(!actionAccepted&&app.equals("chrome"))beforeAddress=address(root);
     if(actionAccepted){if(verifyDestination(root,app)){diagnosticSummary="Verified "+app+" destination after result "+rank;done.accept(true);return;}}
     else if(clickFirst(root,app,term,rank,last,stable)){actionAccepted=true;}
    }
@@ -91,7 +93,7 @@ public class FridayAccess extends AccessibilityService {
   }
   if(app.equals("chrome")){
    java.util.ArrayList<AccessibilityNodeInfo> rows=new java.util.ArrayList<>();collectCandidates(root,app,rows);
-   return rows.isEmpty()&&nodes.stream().anyMatch(n->String.valueOf(n.getClassName()).endsWith("WebView"));
+   String now=address(root);return rows.isEmpty()&&!beforeAddress.isEmpty()&&!now.isEmpty()&&!now.equals(beforeAddress)&&nodes.stream().anyMatch(n->String.valueOf(n.getClassName()).endsWith("WebView"));
   }
   if(app.equals("spotify")){
    java.util.ArrayList<AccessibilityNodeInfo> rows=new java.util.ArrayList<>();collectCandidates(root,app,rows);
@@ -99,6 +101,11 @@ public class FridayAccess extends AccessibilityService {
    return marker&&!current.toString().equals(clickedFingerprint);
   }
   return marker;
+ }
+ private String address(AccessibilityNodeInfo root){
+  java.util.ArrayList<AccessibilityNodeInfo> nodes=new java.util.ArrayList<>();collect(root,nodes,0);
+  for(AccessibilityNodeInfo n:nodes){String id=n.getViewIdResourceName();if(id!=null&&id.endsWith(":id/url_bar")&&n.getText()!=null)return n.getText().toString();}
+  return "";
  }
  private void collectCandidates(AccessibilityNodeInfo root,String app,java.util.List<AccessibilityNodeInfo> out){
   java.util.ArrayList<AccessibilityNodeInfo> all=new java.util.ArrayList<>();collect(root,all,0);
