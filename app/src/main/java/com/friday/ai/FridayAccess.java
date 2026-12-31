@@ -64,6 +64,8 @@ public class FridayAccess extends AccessibilityService {
  private boolean actionAccepted;
  private String clickedFingerprint="";
  private String beforeAddress="";
+ private String latestAddress="";
+ private String latestScreen="";
  private String expectedTitle="";
  private long lastPixelSample;
  private long pixelHash;
@@ -74,17 +76,17 @@ public class FridayAccess extends AccessibilityService {
  private void diagnostic(String msg){android.util.Log.i("FridayDiagnostic",msg);}
  public void openFirst(String app,String term,int rank,java.util.function.Consumer<Boolean> done){
   final String pkg=app.equals("youtube")?"com.google.android.youtube":app.equals("chrome")?"com.android.chrome":app.equals("spotify")?"com.spotify.music":app.equals("playstore")?"com.android.vending":"com.google.android.apps.maps";
-  diagnosticSummary="waiting for app screen"; actionAccepted=false; clickedFingerprint=""; beforeAddress=""; expectedTitle=""; pixelAvailable=false; lastPixelSample=0; pixelSummary="not sampled"; final String[] last={""}; final int[] stable={0}; final int[] attempts={0}; final int token=++generation; final long end=android.os.SystemClock.uptimeMillis()+20000;
+  diagnosticSummary="waiting for app screen"; actionAccepted=false; clickedFingerprint=""; beforeAddress=""; latestAddress=""; latestScreen=""; expectedTitle=""; pixelAvailable=false; lastPixelSample=0; pixelSummary="not sampled"; final String[] last={""}; final int[] stable={0}; final int[] attempts={0}; final int token=++generation; final long end=android.os.SystemClock.uptimeMillis()+20000;
   Runnable poll=new Runnable(){public void run(){
    if(token!=generation){done.accept(false);return;}
    AccessibilityNodeInfo root=getRootInActiveWindow();
    if(root!=null)diagnosticSummary="screen="+root.getPackageName()+" expected="+pkg; if(root!=null&&pkg.contentEquals(root.getPackageName())){
-    if(!actionAccepted&&app.equals("chrome"))beforeAddress=address(root);
+    if(app.equals("chrome")){latestAddress=address(root);if(!actionAccepted&&!latestAddress.isEmpty())beforeAddress=latestAddress;}
     if(!actionAccepted)samplePixels();
-    if(actionAccepted){if(verifyDestination(root,app,term)){diagnosticSummary=app.equals("youtube")&&expectedTitle.isEmpty()?"YouTube player screen opened; title and playback not verified":"Verified matching destination title in "+app+" after result "+rank;done.accept(true);return;}}
+    if(actionAccepted){latestScreen=app+" root="+root.getClassName()+"; "+pixelSummary;if(verifyDestination(root,app,term)){diagnosticSummary=app.equals("youtube")&&expectedTitle.isEmpty()?"YouTube player screen opened; title and playback not verified":"Verified matching destination title in "+app+" after result "+rank;done.accept(true);return;}}
     else if(clickFirst(root,app,term,rank,last,stable,attempts)){actionAccepted=true;}
    }
-   if(android.os.SystemClock.uptimeMillis()>=end){diagnosticSummary=actionAccepted?"Click accepted but destination not verified in "+app:"No verified result row in "+app+"; no click after repeated checks; "+diagnosticSummary; diagnostic(app+" timeout");done.accept(false);return;}
+   if(android.os.SystemClock.uptimeMillis()>=end){diagnosticSummary=actionAccepted?"Click accepted but destination not verified in "+app+"; addressChanged="+(!beforeAddress.isEmpty()&&!latestAddress.isEmpty()&&!beforeAddress.equals(latestAddress))+"; "+latestScreen:"No verified result row in "+app+"; no click after repeated checks; "+diagnosticSummary; diagnostic(app+" timeout");done.accept(false);return;}
    handler.postDelayed(this,400);
   }};handler.postDelayed(poll,700);
  }
@@ -115,7 +117,7 @@ public class FridayAccess extends AccessibilityService {
    String id=n.getViewIdResourceName();
    String cls=String.valueOf(n.getClassName());
    String c=cls.substring(cls.lastIndexOf('.')+1); if(!classes.contains(c)&&classes.size()<20)classes.add(c);
-   if(id==null||id.isEmpty())continue;
+   if(id==null||id.isEmpty()){if(sample.size()<16){String desc=String.valueOf(n.getContentDescription());sample.add("no-id:"+c+(n.isClickable()?":C":"")+":"+desc.substring(0,Math.min(45,desc.length())));}continue;}
    String shortId=id.substring(id.lastIndexOf('/')+1);
    String lower=shortId.toLowerCase(java.util.Locale.ROOT);
    if(!lower.matches(".*(result|video|track|song|title|item|card|place|link|listing).*"))continue;
@@ -183,7 +185,7 @@ public class FridayAccess extends AccessibilityService {
  }
  private String address(AccessibilityNodeInfo root){
   java.util.ArrayList<AccessibilityNodeInfo> nodes=new java.util.ArrayList<>();collect(root,nodes,0);
-  for(AccessibilityNodeInfo n:nodes){String id=n.getViewIdResourceName();if(id!=null&&id.endsWith(":id/url_bar")&&n.getText()!=null)return n.getText().toString();}
+  for(AccessibilityNodeInfo n:nodes){String id=n.getViewIdResourceName();if(id!=null&&id.endsWith(":id/url_bar")){if(n.getText()!=null&&!n.getText().toString().trim().isEmpty())return n.getText().toString().trim();if(n.getContentDescription()!=null)return n.getContentDescription().toString().trim();}}
   return "";
  }
  private void collectCandidates(AccessibilityNodeInfo root,String app,java.util.List<AccessibilityNodeInfo> out){
