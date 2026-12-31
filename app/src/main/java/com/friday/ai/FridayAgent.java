@@ -33,6 +33,10 @@ public final class FridayAgent {
   final long generation=++planGeneration;
   planning=true;
   reply.accept("Planning… Say cancel agent to cancel.");
+  android.os.Handler timeoutHandler=new android.os.Handler(android.os.Looper.getMainLooper());
+  timeoutHandler.postDelayed(()->{
+   if(planning&&generation==planGeneration){planning=false;planGeneration++;reply.accept("Agent planning timed out. No action taken. Please try again.");}
+  },45000);
   new Thread(()->{
    String planned=null;
    try{
@@ -48,6 +52,7 @@ public final class FridayAgent {
    final String result=planned;
    new android.os.Handler(android.os.Looper.getMainLooper()).post(()->{
     if(generation!=planGeneration)return;
+    if(MainActivity.current!=activity){planning=false;reply.accept("FRIDAY session changed. Plan discarded.");return;}
     planning=false;
     if(result==null||result.length()>500||(result.contains("\n")||result.contains("\r"))||!result.toLowerCase(Locale.ROOT).matches("open (youtube|chrome|spotify|play store|maps) and search .+ and open (first|second|third) result")){
      reply.accept("Gemini could not produce a supported safe plan. No action taken.");return;
