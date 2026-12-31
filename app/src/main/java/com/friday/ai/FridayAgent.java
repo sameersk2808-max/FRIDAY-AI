@@ -7,12 +7,16 @@ public final class FridayAgent {
  private FridayAgent(){}
  private static long planGeneration=0;
  private static boolean planning=false;
+ private static boolean paused=false;
+ private static Runnable deferredPlan=null;
  public static boolean handle(Context ctx,String command,Consumer<String> reply){
   if(command==null||command.trim().isEmpty())return false;
   String q=command.trim().toLowerCase(Locale.ROOT);
+  if(q.matches("pause|pause agent")){paused=true;reply.accept("Agent paused.");return true;}
+  if(q.matches("resume|resume agent")){paused=false;Runnable pending=deferredPlan;deferredPlan=null;if(pending!=null)pending.run();reply.accept("Agent resumed.");return true;}
   if(q.matches("agent status|agent planning status")){reply.accept(planning?"Agent is planning. Say cancel agent to stop the pending plan.":"Agent is idle. No pending plan.");return true;}
   if(q.matches("stop|cancel|stop agent|cancel agent")){
-   if(planning){planGeneration++;planning=false;reply.accept("Pending plan cancelled. Already started actions cannot be undone.");return true;}
+   if(planning||deferredPlan!=null){planGeneration++;planning=false;deferredPlan=null;paused=false;reply.accept("Pending plan cancelled. Already started actions cannot be undone.");return true;}
    if(q.contains("agent")){reply.accept("No pending agent plan.");return true;}
   }
   if(FridayCommands.handle(ctx,command,reply))return true;
@@ -59,7 +63,8 @@ public final class FridayAgent {
     if(result==null||result.length()>500||(result.contains("\n")||result.contains("\r"))||!result.toLowerCase(Locale.ROOT).matches("open (youtube|chrome|spotify|play store|maps) and search .+ and open (first|second|third) result")){
      reply.accept("Gemini could not produce a supported safe plan. No action taken.");return;
     }
-    if(!FridayAccess.executeRankedSearch(ctx,result,reply))reply.accept("Plan not supported. No action taken.");
+    Runnable execute=()->{if(generation!=planGeneration)return;if(!FridayAccess.executeRankedSearch(ctx,result,reply))reply.accept("Plan not supported. No action taken.");};
+    if(paused){deferredPlan=execute;reply.accept("Plan ready. Say resume agent to continue.");}else execute.run();
    });
   }).start();
  }
