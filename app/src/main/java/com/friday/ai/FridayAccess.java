@@ -35,6 +35,31 @@ public class FridayAccess extends AccessibilityService {
   }};handler.postDelayed(poll,700);
  }
  private boolean clickFirst(AccessibilityNodeInfo root,String app,String term,int rank){
+  // Spotify only: exact normalized title, expected row parent and no guessing.
+  if(app.equals("spotify")){
+   java.util.ArrayList<AccessibilityNodeInfo> all=new java.util.ArrayList<>();
+   collect(root,all,0);
+   java.util.ArrayList<AccessibilityNodeInfo> rows=new java.util.ArrayList<>();
+   for(AccessibilityNodeInfo node:all){
+    String id=node.getViewIdResourceName();
+    if(!"com.spotify.music:id/track_info_view_title".equals(id)||!node.isVisibleToUser())continue;
+    String title=node.getText()==null?"":node.getText().toString().trim();
+    if(!title.equalsIgnoreCase(term.trim()))continue;
+    AccessibilityNodeInfo row=node.getParent();
+    if(row==null||!row.isClickable()||!row.isEnabled()||!row.isVisibleToUser())continue;
+    if(!rows.contains(row))rows.add(row);
+   }
+   // Only first result can be verified by exact query title; ranks beyond
+   // first need a complete ordered list, which is not available here.
+   if(rank==1&&rows.size()==1){
+    boolean ok=rows.get(0).performAction(AccessibilityNodeInfo.ACTION_CLICK);
+    diagnosticSummary=ok?"Spotify exact song opened":"Spotify click failed";
+    return ok;
+   }
+   diagnosticSummary="Result not verified for spotify; no automatic click";
+   return false;
+  }
+
   // Fail closed: arbitrary text nodes and clickable ancestors do not prove
   // result identity or ranking. Do not tap until an app-specific result
   // adapter has been validated on the current UI.
