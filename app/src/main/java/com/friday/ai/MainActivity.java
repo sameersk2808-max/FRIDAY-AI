@@ -14,7 +14,27 @@ public class MainActivity extends Activity {
  @JavascriptInterface public void openAccessibilitySettings(){runOnUiThread(()->{startActivity(new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS));});}
  @JavascriptInterface public void configureAI(){runOnUiThread(()->{android.widget.EditText e=new android.widget.EditText(this);e.setSingleLine(true);e.setHint("Gemini API key");e.setInputType(129);new AlertDialog.Builder(this).setTitle("Gemini connection").setView(e).setPositiveButton("Save",(d,b)->{String k=e.getText().toString().trim();if(!k.isEmpty()){getPreferences(0).edit().putString("gemini_key",k).apply();reply("Gemini key saved. Ask me a question to test it.");}}).setNegativeButton("Cancel",null).setNeutralButton("Remove",(d,b)->{getPreferences(0).edit().remove("gemini_key").apply();reply("Gemini key removed.");}).show();});}
 void askAI(String question){String key=getPreferences(0).getString("gemini_key","");if(key.isEmpty()){reply("Gemini is not connected. Open Settings and tap AI connection to add your key.");return;}reply("Thinking…");new Thread(()->{String answer;try{java.net.URL u=new java.net.URL("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent");javax.net.ssl.HttpsURLConnection c=(javax.net.ssl.HttpsURLConnection)u.openConnection();c.setRequestMethod("POST");c.setRequestProperty("Content-Type","application/json");c.setRequestProperty("x-goog-api-key",key);c.setConnectTimeout(15000);c.setReadTimeout(30000);c.setDoOutput(true);org.json.JSONObject part=new org.json.JSONObject().put("text",question), content=new org.json.JSONObject().put("parts",new org.json.JSONArray().put(part)),body=new org.json.JSONObject().put("contents",new org.json.JSONArray().put(content));try(java.io.OutputStream o=c.getOutputStream()){o.write(body.toString().getBytes("UTF-8"));}int code=c.getResponseCode();if(code!=200){String detail="";try{org.json.JSONObject err=new org.json.JSONObject(new String(c.getErrorStream().readAllBytes(),"UTF-8"));detail=err.getJSONObject("error").optString("message");}catch(Exception ignored){}answer="Gemini request failed (HTTP "+code+")"+(detail.isEmpty()?". Check your connection or model access.":": "+detail);}else{java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream();try(java.io.InputStream in=c.getInputStream()){byte[] buf=new byte[4096];int n;while((n=in.read(buf))!=-1)out.write(buf,0,n);}org.json.JSONObject j=new org.json.JSONObject(out.toString("UTF-8"));answer=j.getJSONArray("candidates").getJSONObject(0).getJSONObject("content").getJSONArray("parts").getJSONObject(0).getString("text");}c.disconnect();}catch(Exception ex){answer="Gemini could not respond. Check your internet connection.";}final String result=answer;runOnUiThread(()->reply(result));}).start();}
- @JavascriptInterface public void handle(String s){runOnUiThread(()->{sHandle(FridayCommandNormalizer.normalize(s));});}
+ @JavascriptInterface public void handle(String s){runOnUiThread(()->{if(!routeBasicEnglish(s))sHandle(FridayCommandNormalizer.normalize(s));});}
+ boolean routeBasicEnglish(String command){
+ String v=command.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9 ]"," ").replaceAll("\\s+"," ").trim();
+ if(v.matches("open (?:phone )?settings(?: app)?")){
+ try{startActivity(new Intent(android.provider.Settings.ACTION_SETTINGS));reply("Opening settings");}catch(Exception e){reply("Settings unavailable");}return true;
+ }
+ if(v.matches("open (?:the )?(?:google )?calculator(?: app)?")){
+ android.content.pm.PackageManager pm=getPackageManager();
+ Intent calc=Intent.makeMainSelectorActivity(Intent.ACTION_MAIN,Intent.CATEGORY_APP_CALCULATOR);
+ try{startActivity(calc);reply("Opening calculator");return true;}catch(Exception ignored){}
+ String[] packages={"com.google.android.calculator","com.android.calculator2","com.coloros.calculator","com.oppo.calculator","com.miui.calculator"};
+ for(String pkg:packages){Intent launch=pm.getLaunchIntentForPackage(pkg);if(launch!=null){try{startActivity(launch);reply("Opening calculator");return true;}catch(Exception ignored){}}}
+ Intent probe=new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
+ for(android.content.pm.ResolveInfo app:pm.queryIntentActivities(probe,0)){
+ String label=app.loadLabel(pm).toString().toLowerCase(Locale.ROOT);
+ if(label.contains("calculator")){try{startActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setClassName(app.activityInfo.packageName,app.activityInfo.name));reply("Opening calculator");return true;}catch(Exception ignored){}}
+ }
+ reply("Calculator unavailable");return true;
+ }
+ return false;
+ }
  void sHandle(String s){String q=s.toLowerCase(Locale.ROOT);if(q.equals("accessibility settings")||q.equals("open accessibility settings")){startActivity(new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS));reply("Enable FRIDAY in Accessibility settings.");return;}if(routeLocalVoice(q))return;if(routeCommand(s,q))return;if(q.matches("(?:what(?: is|'s) )?(?:the )?(?:current )?time(?: is it)?")){reply(java.text.DateFormat.getTimeInstance().format(new Date()));return;}if(q.matches("(?:what(?: is|'s) )?(?:the )?(?:today'?s )?date(?: today)?")){reply(java.text.DateFormat.getDateInstance().format(new Date()));return;}if(FridayAgent.handle(this,s,this::reply))return;askAI(s);}
 
 
