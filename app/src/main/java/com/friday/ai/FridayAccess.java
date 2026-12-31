@@ -339,43 +339,4 @@ private void collectCandidates(AccessibilityNodeInfo root,String app,java.util.L
  public void onServiceConnected(){super.onServiceConnected();android.accessibilityservice.AccessibilityServiceInfo info=getServiceInfo();info.flags|=android.accessibilityservice.AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS;setServiceInfo(info);active=this;} public void onAccessibilityEvent(AccessibilityEvent e){} public void onInterrupt(){} public void onDestroy(){active=null;super.onDestroy();}
  public boolean control(String q){if(q.equals("back")||q.equals("go back"))return performGlobalAction(GLOBAL_ACTION_BACK);if(q.equals("home")||q.equals("go home"))return performGlobalAction(GLOBAL_ACTION_HOME);int a=q.equals("scroll down")?AccessibilityNodeInfo.ACTION_SCROLL_FORWARD:q.equals("scroll up")?AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD:0;return a!=0&&scroll(getRootInActiveWindow(),a,0);}
  private boolean scroll(AccessibilityNodeInfo n,int a,int d){if(n==null||d>30)return false;if(n.isScrollable()&&n.performAction(a))return true;for(int i=0;i<n.getChildCount();i++)if(scroll(n.getChild(i),a,d+1))return true;return false;}
-
-  return "";
- }
- private boolean verifyDestination(AccessibilityNodeInfo root,String app,String term){
-  if(app.equals("chrome")){
-   String current=address(root);
-   if(current.isEmpty()||beforeAddress.isEmpty()||current.equals(beforeAddress))return false;
-   String url=current.toLowerCase(java.util.Locale.ROOT);
-   if(url.contains("google.")&&(url.contains("/search")||url.contains("/url?")))return false;
-   return true;
-  }
-  if(expectedTitle.isEmpty()&&!app.equals("youtube"))return false;
-  java.util.ArrayList<AccessibilityNodeInfo> nodes=new java.util.ArrayList<>();collect(root,nodes,0);
-  boolean marker=false,exact=false;
-  for(AccessibilityNodeInfo n:nodes){
-   if(!n.isVisibleToUser())continue;
-   if(app.equals("youtube")&&!expectedTitle.isEmpty()&&(normalized(n.getText()).equals(expectedTitle)||normalized(n.getContentDescription()).contains(expectedTitle)))exact=true;
-   String id=n.getViewIdResourceName();if(id==null||!id.startsWith(packageFor(app)+":id/"))continue;
-   if(app.equals("youtube")&&(id.endsWith(":id/player_view")||id.endsWith(":id/watch_player")||id.endsWith(":id/player_overlay")||id.endsWith(":id/player_fragment")||id.endsWith(":id/watch_layout"))){marker=true; if(!expectedTitle.isEmpty()&&normalized(n.getContentDescription()).equals(expectedTitle))exact=true;}
-   if(app.equals("spotify")&&id.endsWith(":id/track_info_view_title")&&normalized(n.getText()).equals(expectedTitle)){marker=true;exact=true;}
-   if(app.equals("playstore")&&(id.endsWith(":id/install_button")||id.endsWith(":id/uninstall_button")))marker=true;
-   if(app.equals("playstore")&&id.endsWith(":id/title_title")&&normalized(n.getText()).equals(expectedTitle))exact=true;
-   if(app.equals("maps")&&id.endsWith(":id/place_page_title")&&normalized(n.getText()).equals(expectedTitle)){marker=true;exact=true;}
-  }
-  return marker&&(exact||(app.equals("youtube")&&expectedTitle.isEmpty()));
- }
- private String address(AccessibilityNodeInfo root){
-  java.util.ArrayList<AccessibilityNodeInfo> nodes=new java.util.ArrayList<>();collect(root,nodes,0);
-  for(AccessibilityNodeInfo n:nodes){String id=n.getViewIdResourceName();if(id!=null&&id.endsWith(":id/url_bar")){if(n.getText()!=null&&!n.getText().toString().trim().isEmpty())return n.getText().toString().trim();if(n.getContentDescription()!=null)return n.getContentDescription().toString().trim();}}
-  return "";
- }
- private boolean isYoutubeDescription(CharSequence value){
- String d=normalized(value);
- if(d.isEmpty()||d.startsWith("navigate up")||d.contains("go to channel")||d.contains("action menu")||d.contains("more options")||d.contains("sponsored")||d.contains("advertisement")||d.startsWith("shorts")||d.startsWith("playlist"))return false;
- boolean duration=java.util.regex.Pattern.compile("(?:^|[^0-9])(?:\\d{1,2}:)?\\d{1,3}:\\d{2}(?:[^0-9]|$)").matcher(d).find();
- boolean metadata=java.util.regex.Pattern.compile("\\b(views?|view count|premiered|streamed|uploaded|years? ago|months? ago|weeks? ago|days? ago|hours? ago)\\b").matcher(d).find();
- String first=d.replaceFirst("^video\\s+","").split("\\s*[|•]\\s*|,")[0].trim();
-  boolean separated=d.matches(".*[|•].*");
-  return first.length()>=8&&(duration||metadata||separated||d.startsWith("video "));
 }
