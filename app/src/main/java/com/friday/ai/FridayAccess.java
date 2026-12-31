@@ -62,6 +62,7 @@ public class FridayAccess extends AccessibilityService {
  private final android.os.Handler handler=new android.os.Handler(android.os.Looper.getMainLooper());
  private int generation;
  private boolean actionAccepted;
+ private boolean ocrPending,ocrAttempted,ocrClicked;
  private String clickedFingerprint="";
  private String beforeAddress="";
  private String latestAddress="";
@@ -76,15 +77,18 @@ public class FridayAccess extends AccessibilityService {
  private void diagnostic(String msg){android.util.Log.i("FridayDiagnostic",msg);}
  public void openFirst(String app,String term,int rank,java.util.function.Consumer<Boolean> done){
   final String pkg=app.equals("youtube")?"com.google.android.youtube":app.equals("chrome")?"com.android.chrome":app.equals("spotify")?"com.spotify.music":app.equals("playstore")?"com.android.vending":"com.google.android.apps.maps";
-  diagnosticSummary="waiting for app screen"; actionAccepted=false; clickedFingerprint=""; beforeAddress=""; latestAddress=""; latestScreen=""; expectedTitle=""; pixelAvailable=false; lastPixelSample=0; pixelSummary="not sampled"; final String[] last={""}; final int[] stable={0}; final int[] attempts={0}; final int token=++generation; final long end=android.os.SystemClock.uptimeMillis()+20000;
+  diagnosticSummary="waiting for app screen"; actionAccepted=false; ocrPending=false;ocrAttempted=false;ocrClicked=false; clickedFingerprint=""; beforeAddress=""; latestAddress=""; latestScreen=""; expectedTitle=""; pixelAvailable=false; lastPixelSample=0; pixelSummary="not sampled"; final String[] last={""}; final int[] stable={0}; final int[] attempts={0}; final int token=++generation; final long end=android.os.SystemClock.uptimeMillis()+20000;
   Runnable poll=new Runnable(){public void run(){
    if(token!=generation){done.accept(false);return;}
+   if(ocrPending){handler.postDelayed(this,400);return;}
+   if(ocrClicked){actionAccepted=true;ocrClicked=false;}
    AccessibilityNodeInfo root=getRootInActiveWindow();
    if(root!=null)diagnosticSummary="screen="+root.getPackageName()+" expected="+pkg; if(root!=null&&pkg.contentEquals(root.getPackageName())){
     if(app.equals("chrome")){latestAddress=address(root);if(!actionAccepted&&!latestAddress.isEmpty())beforeAddress=latestAddress;}
     if(!actionAccepted)samplePixels();
     if(actionAccepted){latestScreen=app+" root="+root.getClassName()+"; "+pixelSummary;if(verifyDestination(root,app,term)){diagnosticSummary=app.equals("youtube")&&expectedTitle.isEmpty()?"YouTube player screen opened; title and playback not verified":"Verified matching destination title in "+app+" after result "+rank;done.accept(true);return;}}
     else if(clickFirst(root,app,term,rank,last,stable,attempts)){actionAccepted=true;}
+    else if(app.equals("youtube")&&rank==1&&attempts[0]==0&&!ocrAttempted&&android.os.SystemClock.uptimeMillis()+8000<end&&android.os.SystemClock.uptimeMillis()>=end-16000){ocrAttempted=true;tryYoutubeOcr(token);}
    }
    if(android.os.SystemClock.uptimeMillis()>=end){diagnosticSummary=actionAccepted?"Click accepted but destination not verified in "+app+"; addressChanged="+(!beforeAddress.isEmpty()&&!latestAddress.isEmpty()&&!beforeAddress.equals(latestAddress))+"; "+latestScreen:"No verified result row in "+app+"; no click after repeated checks; "+diagnosticSummary; diagnostic(app+" timeout");done.accept(false);return;}
    handler.postDelayed(this,400);
@@ -131,6 +135,53 @@ public class FridayAccess extends AccessibilityService {
   }
   diagnosticSummary="Result not verified for "+app+"; no automatic click; nodes="+nodes.size()+"; visible="+visible+"; scrollable="+scrollable+"; stable="+stable[0]+"; candidates="+candidates.size()+"; classes="+android.text.TextUtils.join(",",classes)+"; resultRoles="+android.text.TextUtils.join(",",sample);
   return false;
+ }
+ private void tryYoutubeOcr(int token){
+  if(android.os.Build.VERSION.SDK_INT<30)return;
+  ocrPending=true;
+  try{takeScreenshot(android.view.Display.DEFAULT_DISPLAY,getMainExecutor(),new TakeScreenshotCallback(){
+   public void onFailure(int code){if(token==generation){ocrPending=false;diagnosticSummary="YouTube screenshot unavailable: "+code;}}
+   public void onSuccess(ScreenshotResult result){
+    android.graphics.Bitmap hw=null,copy=null;
+    try{
+     hw=android.graphics.Bitmap.wrapHardwareBuffer(result.getHardwareBuffer(),result.getColorSpace());
+     if(hw!=null)copy=hw.copy(android.graphics.Bitmap.Config.ARGB_8888,false);
+    }finally{if(hw!=null)hw.recycle();result.getHardwareBuffer().close();}
+    if(copy==null){if(token==generation)ocrPending=false;return;}
+    final android.graphics.Bitmap bitmap=copy;
+    final int width=bitmap.getWidth(),height=bitmap.getHeight();
+    com.google.mlkit.vision.text.TextRecognizer recognizer=com.google.mlkit.vision.text.TextRecognition.getClient(com.google.mlkit.vision.text.latin.TextRecognizerOptions.DEFAULT_OPTIONS);
+    recognizer.process(com.google.mlkit.vision.common.InputImage.fromBitmap(bitmap,0))
+     .addOnSuccessListener(text->{
+      if(token!=generation)return;
+      java.util.ArrayList<com.google.mlkit.vision.text.Text.Line> lines=new java.util.ArrayList<>();
+      for(com.google.mlkit.vision.text.Text.TextBlock block:text.getTextBlocks())lines.addAll(block.getLines());
+      lines.sort((a,b)->Integer.compare(a.getBoundingBox()==null?Integer.MAX_VALUE:a.getBoundingBox().top,b.getBoundingBox()==null?Integer.MAX_VALUE:b.getBoundingBox().top));
+      java.util.regex.Pattern duration=java.util.regex.Pattern.compile("(?<![0-9])[0-9]{1,2}:[0-9]{2}(?::[0-9]{2})?(?![0-9])");
+      for(int i=0;i<lines.size();i++){
+       com.google.mlkit.vision.text.Text.Line d=lines.get(i);android.graphics.Rect db=d.getBoundingBox();
+       if(db==null||db.top<height*0.15||db.top>height*0.88||!duration.matcher(d.getText()).find())continue;
+       boolean sponsored=false;com.google.mlkit.vision.text.Text.Line title=null;int best=Integer.MAX_VALUE;
+       for(com.google.mlkit.vision.text.Text.Line l:lines){
+        android.graphics.Rect b=l.getBoundingBox();if(b==null)continue;
+        int delta=b.top-db.bottom;
+        if(Math.abs(delta)>height*0.16)continue;
+        String t=normalized(l.getText());
+        if(t.contains("sponsored")||t.equals("ad"))sponsored=true;
+        if(delta>=-height*0.03&&delta<best&&b.left>width*0.30&&t.length()>4&&!duration.matcher(t).matches()){title=l;best=delta;}
+       }
+       if(sponsored||title==null)continue;
+       android.graphics.Rect b=title.getBoundingBox();float x=b.exactCenterX(),y=b.exactCenterY();
+       android.graphics.Path path=new android.graphics.Path();path.moveTo(x,y);
+       boolean sent=dispatchGesture(new android.accessibilityservice.GestureDescription.Builder().addStroke(new android.accessibilityservice.GestureDescription.StrokeDescription(path,0,80)).build(),null,null);
+       diagnosticSummary=sent?"OCR result tap dispatched; verifying player":"OCR result gesture rejected";
+       if(sent){expectedTitle="";ocrClicked=true;}break;
+      }
+      if(!ocrClicked)diagnosticSummary="OCR did not identify a duration and nearby result title; no tap";
+     }).addOnFailureListener(e->{if(token==generation)diagnosticSummary="OCR failed; no tap";})
+     .addOnCompleteListener(t->{bitmap.recycle();recognizer.close();if(token==generation)ocrPending=false;});
+   }
+  });}catch(Exception e){ocrPending=false;diagnosticSummary="OCR screenshot failed; no tap";}
  }
  private void samplePixels(){
   if(android.os.Build.VERSION.SDK_INT<30||android.os.SystemClock.uptimeMillis()-lastPixelSample<1500)return;
