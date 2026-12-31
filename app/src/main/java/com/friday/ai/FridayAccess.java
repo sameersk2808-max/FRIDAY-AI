@@ -129,7 +129,7 @@ public class FridayAccess extends AccessibilityService {
    if(expectedTitle.isEmpty()){attempts[0]=2;diagnosticSummary="Result identity unavailable; no click.";return false;}
    boolean ok;
    if(app.equals("chrome")){AccessibilityNodeInfo heading=chromeHeading(target);ok=heading!=null&&tapNode(heading);if(!ok)ok=target.performAction(AccessibilityNodeInfo.ACTION_CLICK);}
-   else if(app.equals("youtube")){ok=tapNode(target);if(!ok)ok=target.performAction(AccessibilityNodeInfo.ACTION_CLICK);}
+   else if(app.equals("youtube")){ok=tapYoutubeResult(target);}
    else ok=target.performAction(AccessibilityNodeInfo.ACTION_CLICK);
    if(ok){clickedFingerprint=signature;diagnosticSummary="Click accepted; verifying "+app+" destination"+(" ("+pixelSummary+")");return true;}
   }
@@ -159,6 +159,16 @@ public class FridayAccess extends AccessibilityService {
   }
   diagnosticSummary="Result not verified for "+app+"; no automatic click; nodes="+nodes.size()+"; visible="+visible+"; scrollable="+scrollable+"; stable="+stable[0]+"; candidates="+candidates.size()+"; classes="+android.text.TextUtils.join(",",classes)+"; resultRoles="+android.text.TextUtils.join(",",sample);
   return false;
+ }
+ private boolean tapYoutubeResult(AccessibilityNodeInfo row){
+  if(android.os.Build.VERSION.SDK_INT<24||resultTitle(row,"youtube").isEmpty())return false;
+  android.graphics.Rect b=new android.graphics.Rect();row.getBoundsInScreen(b);
+  android.util.DisplayMetrics dm=getResources().getDisplayMetrics();
+  if(b.width()<dm.widthPixels*0.65f||b.height()<dm.heightPixels*0.12f)return false;
+  // Tap upper media area, not row center (which can hit title, channel or menu).
+  float x=b.left+b.width()*0.5f, y=b.top+b.height()*0.22f;
+  android.graphics.Path p=new android.graphics.Path();p.moveTo(x,y);
+  return dispatchGesture(new android.accessibilityservice.GestureDescription.Builder().addStroke(new android.accessibilityservice.GestureDescription.StrokeDescription(p,0,80)).build(),null,null);
  }
  private boolean tapNode(AccessibilityNodeInfo n){
  if(android.os.Build.VERSION.SDK_INT<24)return false;
