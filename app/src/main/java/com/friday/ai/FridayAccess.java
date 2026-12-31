@@ -3,6 +3,22 @@ import android.accessibilityservice.AccessibilityService;import android.view.acc
 public class FridayAccess extends AccessibilityService {
 
  public static FridayAccess active;
+
+ public static boolean searchCommand(android.content.Context ctx,String command,java.util.function.Consumer<String> reply){
+  java.util.regex.Matcher m=java.util.regex.Pattern.compile("(?i)^(?:open\\s+)?(youtube|chrome|google|spotify|play\\s*store|maps)\\s+(?:and\\s+)?(?:search|find)(?:\\s+(?:for|about))?\\s+(.+?)\\s+(?:and\\s+)?(?:open|play)\\s+(?:the\\s+)?(?:first|1st)\\s+(?:result|video|link|song|app|place)$").matcher(command.trim());
+  if(!m.matches())return false;
+  String app=m.group(1).toLowerCase(java.util.Locale.ROOT).replace(" ","");if(app.equals("google"))app="chrome";
+  String term=m.group(2).trim();FridayAccess service=active;
+  if(service==null){reply.accept("Enable FRIDAY accessibility to open the first result.");return true;}
+  String e=android.net.Uri.encode(term);android.content.Intent i;
+  if(app.equals("youtube"))i=new android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse("https://www.youtube.com/results?search_query="+e)).setPackage("com.google.android.youtube");
+  else if(app.equals("chrome"))i=new android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse("https://www.google.com/search?q="+e)).setPackage("com.android.chrome");
+  else if(app.equals("spotify"))i=new android.content.Intent(android.content.Intent.ACTION_SEARCH).setPackage("com.spotify.music").putExtra(android.app.SearchManager.QUERY,term);
+  else if(app.equals("playstore"))i=new android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse("market://search?q="+e)).setPackage("com.android.vending");
+  else i=new android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse("geo:0,0?q="+e)).setPackage("com.google.android.apps.maps");
+  try{ctx.startActivity(i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));reply.accept("Searching "+app);service.openFirst(app,ok->{if(!ok)reply.accept("Could not identify the first result. Please open it manually.");});}catch(Exception ex){reply.accept("Search unavailable in "+app);}
+  return true;
+ }
  private final android.os.Handler handler=new android.os.Handler(android.os.Looper.getMainLooper());
  private int generation;
  public void openFirst(String app,java.util.function.Consumer<Boolean> done){
