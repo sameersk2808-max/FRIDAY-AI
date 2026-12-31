@@ -24,7 +24,18 @@ final class TeluguOcr {
    }finally{if(tmp.exists())tmp.delete();}}
    api=new TessBaseAPI();if(!api.init(base.getAbsolutePath(),"tel"))throw new IOException("Telugu OCR initialization failed");
    api.setImage(image);List<Rect> hits=new ArrayList<>();com.googlecode.tesseract.android.ResultIterator it=api.getResultIterator();
-   if(it!=null){try{it.begin();do{String word=it.getUTF8Text(TessBaseAPI.PageIteratorLevel.RIL_WORD);Rect box=it.getBoundingRect(TessBaseAPI.PageIteratorLevel.RIL_WORD);if(box!=null&&FridayScreen.norm(word).equals(FridayScreen.norm(target)))hits.add(box);}while(it.next(TessBaseAPI.PageIteratorLevel.RIL_WORD));}finally{it.delete();}}
+   if(it!=null){try{
+    String wanted=FridayScreen.norm(target);List<String> words=new ArrayList<>();List<Rect> boxes=new ArrayList<>();
+    it.begin();do{
+     String word=FridayScreen.norm(it.getUTF8Text(TessBaseAPI.PageIteratorLevel.RIL_WORD));
+     Rect box=it.getBoundingRect(TessBaseAPI.PageIteratorLevel.RIL_WORD);
+     if(!word.isEmpty()&&box!=null){words.add(word);boxes.add(new Rect(box));}
+     if(it.isAtFinalElement(TessBaseAPI.PageIteratorLevel.RIL_TEXTLINE,TessBaseAPI.PageIteratorLevel.RIL_WORD)){
+      for(int start=0;start<words.size();start++){StringBuilder phrase=new StringBuilder();Rect bounds=new Rect(boxes.get(start));for(int end=start;end<words.size();end++){if(end>start){phrase.append(' ');bounds.union(boxes.get(end));}phrase.append(words.get(end));String candidate=phrase.toString();if(candidate.equals(wanted))hits.add(new Rect(bounds));if(candidate.length()>=wanted.length())break;}}
+      words.clear();boxes.clear();
+     }
+    }while(it.next(TessBaseAPI.PageIteratorLevel.RIL_WORD));
+   }finally{it.delete();}}
    main.post(()->done.accept(hits));
   }catch(Exception e){main.post(()->error.accept("Telugu OCR unavailable: "+e.getMessage()));}finally{if(api!=null)api.end();}});
  }
