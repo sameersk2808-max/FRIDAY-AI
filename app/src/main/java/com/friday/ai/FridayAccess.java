@@ -36,9 +36,13 @@ public class FridayAccess extends AccessibilityService {
   }};handler.postDelayed(poll,700);
  }
  private boolean clickFirst(AccessibilityNodeInfo root,String app,String term,int rank){
-  // Fail closed: arbitrary text nodes and clickable ancestors do not prove
-  // result identity or ranking. Do not tap until an app-specific result
-  // adapter has been validated on the current UI.
+  java.util.ArrayList<AccessibilityNodeInfo> candidates=new java.util.ArrayList<>();
+  collectCandidates(root,app,candidates);
+  if(candidates.size()>=rank){
+   AccessibilityNodeInfo target=candidates.get(rank-1);
+   boolean ok=target.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+   if(ok){diagnosticSummary="Opened "+app+" result "+rank;return true;}
+  }
   java.util.ArrayList<AccessibilityNodeInfo> nodes=new java.util.ArrayList<>();
   collect(root,nodes,0);
   java.util.ArrayList<String> sample=new java.util.ArrayList<>();
@@ -66,6 +70,28 @@ public class FridayAccess extends AccessibilityService {
   diagnosticSummary="Result not verified for "+app+"; no automatic click; nodes="+nodes.size()+"; visible="+visible+"; scrollable="+scrollable+"; classes="+android.text.TextUtils.join(",",classes)+"; resultRoles="+android.text.TextUtils.join(",",sample);
   return false;
  }
+ private void collectCandidates(AccessibilityNodeInfo root,String app,java.util.List<AccessibilityNodeInfo> out){
+  java.util.ArrayList<AccessibilityNodeInfo> all=new java.util.ArrayList<>();collect(root,all,0);
+  String container=app.equals("youtube")?"results":app.equals("spotify")?"tracks_carousel_view":app.equals("maps")?"place_results":null;
+  for(AccessibilityNodeInfo n:all){
+   if(!n.isVisibleToUser()||!n.isEnabled())continue;
+   String id=n.getViewIdResourceName();String cls=String.valueOf(n.getClassName());
+   boolean title=app.equals("youtube")&&id!=null&&id.endsWith(":id/video_title")||
+    app.equals("spotify")&&id!=null&&id.endsWith(":id/track_info_view_title")||
+    app.equals("playstore")&&id!=null&&id.endsWith(":id/li_title")||
+    app.equals("maps")&&id!=null&&id.endsWith(":id/place_name")||
+    app.equals("chrome")&&n.isHeading()&&n.getText()!=null;
+   if(!title)continue;
+   if(container!=null&&!inside(n,container))continue;
+   AccessibilityNodeInfo row=n;
+   for(int j=0;j<4&&row!=null&&!row.isClickable();j++)row=row.getParent();
+   if(row==null||!row.isClickable()||!row.isEnabled()||!row.isVisibleToUser())continue;
+   if(app.equals("chrome")&&(!cls.endsWith("TextView")||!insideClass(row,"WebView")))continue;
+   if(!out.contains(row))out.add(row);
+  }
+ }
+ private boolean inside(AccessibilityNodeInfo n,String suffix){for(AccessibilityNodeInfo p=n;p!=null;p=p.getParent()){String id=p.getViewIdResourceName();if(id!=null&&id.endsWith(":id/"+suffix))return true;}return false;}
+ private boolean insideClass(AccessibilityNodeInfo n,String cls){for(AccessibilityNodeInfo p=n;p!=null;p=p.getParent())if(String.valueOf(p.getClassName()).endsWith(cls))return true;return false;}
  private void collect(AccessibilityNodeInfo n,java.util.List<AccessibilityNodeInfo> out,int depth){if(n==null||depth>30||out.size()>1200)return;out.add(n);for(int i=0;i<n.getChildCount();i++)collect(n.getChild(i),out,depth+1);}
 
  public void onServiceConnected(){super.onServiceConnected();android.accessibilityservice.AccessibilityServiceInfo info=getServiceInfo();info.flags|=android.accessibilityservice.AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS;setServiceInfo(info);active=this;} public void onAccessibilityEvent(AccessibilityEvent e){} public void onInterrupt(){} public void onDestroy(){active=null;super.onDestroy();}
