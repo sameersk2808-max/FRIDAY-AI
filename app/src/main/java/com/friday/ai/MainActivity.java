@@ -26,6 +26,13 @@ void askAI(String question){String key=getPreferences(0).getString("gemini_key",
  int level=bm.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY);
  reply(level>=0&&level<=100?"Battery "+level+" percent undi.":"Battery level unavailable.");return true;
  }
+ java.util.regex.Matcher open=java.util.regex.Pattern.compile("^(?:open |ఓపెన్ చేయి |తెరువు )?(.+?)(?: app)? (?:open|open cheyyi|open chey|open cheyi|open cheyyandi|kholo|తెరువు|ఓపెన్ చేయి|ఓపెన్ చెయ్యి|खोलो)$").matcher(v);
+ if(open.matches()){
+ String name=open.group(1).trim();
+ if(name.matches("[a-z][a-z0-9 ]*")&&!name.equals("battery")){
+ return routeCommand("open "+name,"open "+name);
+ }
+ }
  String app=null;
  if(v.matches("^(youtube|youtube app) (open|open cheyyi|open chey|open cheyi|open cheyyandi|khol[o]?|తెరువు|ఓపెన్ చేయి|ఓపెన్ చెయ్యి)$")||v.equals("యూట్యూబ్ ఓపెన్ చేయి"))app="com.google.android.youtube";
  else if(v.matches("^(chrome|chrome app) (open|open cheyyi|open chey|open cheyi|open cheyyandi|kholo|తెరువు|ఓపెన్ చేయి|ఓపెన్ చెయ్యి)$"))app="com.android.chrome";
