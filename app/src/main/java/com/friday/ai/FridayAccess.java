@@ -225,7 +225,7 @@ private void tryYoutubeOcr(int token){
   if(app.equals("chrome")){AccessibilityNodeInfo h=chromeHeading(row);return h==null?"":normalized(h.getText());}
   java.util.ArrayList<AccessibilityNodeInfo> nodes=new java.util.ArrayList<>();collect(row,nodes,0);
   for(AccessibilityNodeInfo n:nodes){String id=n.getViewIdResourceName();if(identityId(app,id)&&n.getText()!=null&&!normalized(n.getText()).isEmpty())return normalized(n.getText());}
-  if(app.equals("youtube")&&isYoutubeDescription(row.getContentDescription())){String raw=row.getContentDescription().toString().trim();String d=normalized(raw);if(d.startsWith("video "))d=d.substring(6);String first=d.split(" \\| |, ")[0].trim();if(first.length()>=3&&!first.matches(".*\\\\d+:\\\\d{2}.*"))return first;}
+  if(app.equals("youtube")&&isYoutubeDescription(row.getContentDescription())){String raw=row.getContentDescription().toString().trim();String d=normalized(raw);if(d.startsWith("video "))d=d.substring(6);String first=d.split(" \\| |, ")[0].trim();if(first.length()>=3&&!java.util.regex.Pattern.compile("[0-9]+:[0-9]{2}").matcher(first).find())return first;}
   return "";
  }
  private boolean verifyDestination(AccessibilityNodeInfo root,String app,String term){
