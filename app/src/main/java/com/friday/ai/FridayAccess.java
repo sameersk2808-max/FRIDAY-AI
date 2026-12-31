@@ -106,8 +106,10 @@ public class FridayAccess extends AccessibilityService {
    expectedTitle=resultTitle(target,app);
    if(app.equals("chrome")&&expectedTitle.isEmpty()){java.util.ArrayList<AccessibilityNodeInfo> tmp=new java.util.ArrayList<>();collect(target,tmp,0);for(AccessibilityNodeInfo h:tmp)if(h.isHeading()&&h.getText()!=null){expectedTitle=normalized(h.getText());break;}}
    if(expectedTitle.isEmpty()&&!(app.equals("youtube")&&rank==1)){attempts[0]=2;diagnosticSummary="Result identity unavailable; no click.";return false;}
-   boolean ok=target.performAction(AccessibilityNodeInfo.ACTION_CLICK);
-   if(!ok&&app.equals("chrome"))ok=tapNode(target);
+   boolean ok;
+   if(app.equals("chrome")){AccessibilityNodeInfo heading=chromeHeading(target);ok=heading!=null&&tapNode(heading);if(!ok)ok=target.performAction(AccessibilityNodeInfo.ACTION_CLICK);}
+   else if(app.equals("youtube")){ok=tapNode(target);if(!ok)ok=target.performAction(AccessibilityNodeInfo.ACTION_CLICK);}
+   else ok=target.performAction(AccessibilityNodeInfo.ACTION_CLICK);
    if(ok){clickedFingerprint=signature;diagnosticSummary="Click accepted; verifying "+app+" destination"+(" ("+pixelSummary+")");return true;}
   }
   java.util.ArrayList<AccessibilityNodeInfo> nodes=new java.util.ArrayList<>();
@@ -214,7 +216,7 @@ private void tryYoutubeOcr(int token){
   return false;
  }
  private String resultTitle(AccessibilityNodeInfo row,String app){
-  if(app.equals("chrome"))return normalized(row.getText());
+  if(app.equals("chrome")){AccessibilityNodeInfo h=chromeHeading(row);return h==null?"":normalized(h.getText());}
   java.util.ArrayList<AccessibilityNodeInfo> nodes=new java.util.ArrayList<>();collect(row,nodes,0);
   for(AccessibilityNodeInfo n:nodes){String id=n.getViewIdResourceName();if(identityId(app,id)&&n.getText()!=null&&!normalized(n.getText()).isEmpty())return normalized(n.getText());}
   if(app.equals("youtube")&&isYoutubeDescription(row.getContentDescription()))return normalized(row.getContentDescription()).split(" \\| ")[0].trim();
@@ -233,9 +235,9 @@ private void tryYoutubeOcr(int token){
   boolean marker=false,exact=false;
   for(AccessibilityNodeInfo n:nodes){
    if(!n.isVisibleToUser())continue;
-   if(app.equals("youtube")&&!expectedTitle.isEmpty()&&(normalized(n.getText()).equals(expectedTitle)||normalized(n.getContentDescription()).equals(expectedTitle)))exact=true;
+   if(app.equals("youtube")&&!expectedTitle.isEmpty()&&(normalized(n.getText()).equals(expectedTitle)||normalized(n.getContentDescription()).contains(expectedTitle)))exact=true;
    String id=n.getViewIdResourceName();if(id==null||!id.startsWith(packageFor(app)+":id/"))continue;
-   if(app.equals("youtube")&&(id.endsWith(":id/player_view")||id.endsWith(":id/watch_player"))){marker=true; if(!expectedTitle.isEmpty()&&normalized(n.getContentDescription()).equals(expectedTitle))exact=true;}
+   if(app.equals("youtube")&&(id.endsWith(":id/player_view")||id.endsWith(":id/watch_player")||id.endsWith(":id/player_overlay")||id.endsWith(":id/player_fragment")||id.endsWith(":id/watch_layout"))){marker=true; if(!expectedTitle.isEmpty()&&normalized(n.getContentDescription()).equals(expectedTitle))exact=true;}
    if(app.equals("spotify")&&id.endsWith(":id/track_info_view_title")&&normalized(n.getText()).equals(expectedTitle)){marker=true;exact=true;}
    if(app.equals("playstore")&&(id.endsWith(":id/install_button")||id.endsWith(":id/uninstall_button")))marker=true;
    if(app.equals("playstore")&&id.endsWith(":id/title_title")&&normalized(n.getText()).equals(expectedTitle))exact=true;
@@ -276,15 +278,16 @@ private void collectCandidates(AccessibilityNodeInfo root,String app,java.util.L
    if(app.equals("chrome")){
     if(!insideClass(n,"WebView"))continue;
     // A heading may itself expose ACTION_CLICK, or its enclosing link may.
-    if(row==n&&!n.isClickable())continue;
+    
     String t=normalized(n.getText());
     if(t.equals("search results")||t.equals("images")||t.equals("videos")||t.equals("news")||t.equals("people also ask")||t.equals("related searches"))continue;
    }
    if(row==root)continue;
-   if(app.equals("chrome")&&!n.isClickable())continue;
+   
    if(!out.contains(row))out.add(row);
   }
  }
+ private AccessibilityNodeInfo chromeHeading(AccessibilityNodeInfo row){java.util.ArrayList<AccessibilityNodeInfo> nodes=new java.util.ArrayList<>();collect(row,nodes,0);for(AccessibilityNodeInfo n:nodes)if(n.isHeading()&&n.getText()!=null)return n;return null;}
  private boolean inside(AccessibilityNodeInfo n,String suffix){for(AccessibilityNodeInfo p=n;p!=null;p=p.getParent()){String id=p.getViewIdResourceName();if(id!=null&&id.endsWith(":id/"+suffix))return true;}return false;}
  private boolean insideClass(AccessibilityNodeInfo n,String cls){for(AccessibilityNodeInfo p=n;p!=null;p=p.getParent())if(String.valueOf(p.getClassName()).endsWith(cls))return true;return false;}
  private void collect(AccessibilityNodeInfo n,java.util.List<AccessibilityNodeInfo> out,int depth){if(n==null||depth>30||out.size()>1200)return;out.add(n);for(int i=0;i<n.getChildCount();i++)collect(n.getChild(i),out,depth+1);}
