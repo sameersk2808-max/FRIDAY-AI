@@ -261,7 +261,9 @@ private void tryYoutubeOcr(int token){
  if(d.isEmpty()||d.startsWith("navigate up")||d.contains("go to channel")||d.contains("action menu")||d.contains("more options")||d.contains("sponsored")||d.contains("advertisement")||d.startsWith("shorts")||d.startsWith("playlist"))return false;
  boolean duration=java.util.regex.Pattern.compile("(?:^|[^0-9])(?:\\d{1,2}:)?\\d{1,3}:\\d{2}(?:[^0-9]|$)").matcher(d).find();
  boolean metadata=java.util.regex.Pattern.compile("\\b(views?|view count|premiered|streamed|uploaded|years? ago|months? ago|weeks? ago|days? ago|hours? ago)\\b").matcher(d).find();
- return duration&&(d.startsWith("video ")||metadata);
+ String first=d.replaceFirst("^video\\s+","").split("\\s*[|•]\\s*|,")[0].trim();
+  boolean separated=d.matches(".*[|•].*");
+  return first.length()>=8&&(duration||metadata||separated||d.startsWith("video "));
 }
 private void collectCandidates(AccessibilityNodeInfo root,String app,java.util.List<AccessibilityNodeInfo> out){
   java.util.ArrayList<AccessibilityNodeInfo> all=new java.util.ArrayList<>();collect(root,all,0);
@@ -295,6 +297,7 @@ private void collectCandidates(AccessibilityNodeInfo root,String app,java.util.L
    
    if(!out.contains(row))out.add(row);
   }
+  if(app.equals("youtube"))java.util.Collections.sort(out,(a,b)->{android.graphics.Rect x=new android.graphics.Rect(),y=new android.graphics.Rect();a.getBoundsInScreen(x);b.getBoundsInScreen(y);int c=Integer.compare(x.top,y.top);return c!=0?c:Integer.compare(x.left,y.left);});
  }
  private AccessibilityNodeInfo chromeHeading(AccessibilityNodeInfo row){java.util.ArrayList<AccessibilityNodeInfo> nodes=new java.util.ArrayList<>();collect(row,nodes,0);for(AccessibilityNodeInfo n:nodes)if(n.isHeading()&&n.getText()!=null)return n;return null;}
  private boolean inside(AccessibilityNodeInfo n,String suffix){for(AccessibilityNodeInfo p=n;p!=null;p=p.getParent()){String id=p.getViewIdResourceName();if(id!=null&&id.endsWith(":id/"+suffix))return true;}return false;}
