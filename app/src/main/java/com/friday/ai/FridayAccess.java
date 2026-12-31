@@ -4,7 +4,7 @@ public class FridayAccess extends AccessibilityService {
 
  public static FridayAccess active;
 
- public static boolean searchCommand(android.content.Context ctx,String command,java.util.function.Consumer<String> reply){
+ static boolean executeRankedSearch(android.content.Context ctx,String command,java.util.function.Consumer<String> reply){
   java.util.regex.Matcher m=java.util.regex.Pattern.compile("(?i)^(?:open\\s+)?(youtube|chrome|google|spotify|play\\s*store|maps)\\s+(?:and\\s+)?(?:search|find)(?:\\s+(?:for|about))?\\s+(.+?)\\s+(?:and\\s+)?(?:open|play)\\s+(?:the\\s+)?(first|1st|second|2nd|third|3rd)\\s+(result|video|link|song|app|place)$").matcher(command.trim());
   if(!m.matches())return false;
   String app=m.group(1).toLowerCase(java.util.Locale.ROOT).replace(" ","");if(app.equals("google"))app="chrome";
