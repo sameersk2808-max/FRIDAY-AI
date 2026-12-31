@@ -11,7 +11,46 @@ public class MainActivity extends Activity {
 void askAI(String question){String key=getPreferences(0).getString("gemini_key","");if(key.isEmpty()){reply("Gemini is not connected. Open Settings and tap AI connection to add your key.");return;}reply("Thinking…");new Thread(()->{String answer;try{java.net.URL u=new java.net.URL("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent");javax.net.ssl.HttpsURLConnection c=(javax.net.ssl.HttpsURLConnection)u.openConnection();c.setRequestMethod("POST");c.setRequestProperty("Content-Type","application/json");c.setRequestProperty("x-goog-api-key",key);c.setConnectTimeout(15000);c.setReadTimeout(30000);c.setDoOutput(true);org.json.JSONObject part=new org.json.JSONObject().put("text",question), content=new org.json.JSONObject().put("parts",new org.json.JSONArray().put(part)),body=new org.json.JSONObject().put("contents",new org.json.JSONArray().put(content));try(java.io.OutputStream o=c.getOutputStream()){o.write(body.toString().getBytes("UTF-8"));}int code=c.getResponseCode();if(code!=200){String detail="";try{org.json.JSONObject err=new org.json.JSONObject(new String(c.getErrorStream().readAllBytes(),"UTF-8"));detail=err.getJSONObject("error").optString("message");}catch(Exception ignored){}answer="Gemini request failed (HTTP "+code+")"+(detail.isEmpty()?". Check your connection or model access.":": "+detail);}else{java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream();try(java.io.InputStream in=c.getInputStream()){byte[] buf=new byte[4096];int n;while((n=in.read(buf))!=-1)out.write(buf,0,n);}org.json.JSONObject j=new org.json.JSONObject(out.toString("UTF-8"));answer=j.getJSONArray("candidates").getJSONObject(0).getJSONObject("content").getJSONArray("parts").getJSONObject(0).getString("text");}c.disconnect();}catch(Exception ex){answer="Gemini could not respond. Check your internet connection.";}final String result=answer;runOnUiThread(()->reply(result));}).start();}
  @JavascriptInterface public void handle(String s){runOnUiThread(()->{String q=s.toLowerCase(Locale.ROOT);if(routeCommand(s,q))return;if(q.contains("time"))reply(java.text.DateFormat.getTimeInstance().format(new Date()));else if(q.contains("date"))reply(java.text.DateFormat.getDateInstance().format(new Date()));else askAI(s);});}
 
+
+ boolean routeAppSearch(String command){
+ java.util.regex.Matcher m=java.util.regex.Pattern.compile("(?i)^(?:open\\s+)?(youtube|chrome|google|spotify|play\\s*store|instagram|maps|gemini)\\s+(?:and\\s+)?(?:search|find)(?:\\s+(?:for|about))?\\s+(.+)$").matcher(command.trim());
+ String app,term;
+ if(m.matches()){app=m.group(1).toLowerCase(Locale.ROOT).replace(" ","");term=m.group(2).trim();}
+ else {m=java.util.regex.Pattern.compile("(?i)^(?:search|find)\\s+(?:on|in)\\s+(youtube|chrome|google|spotify|play\\s*store|instagram|maps|gemini)\\s+(?:for\\s+)?(.+)$").matcher(command.trim());if(!m.matches())return false;app=m.group(1).toLowerCase(Locale.ROOT).replace(" ","");term=m.group(2).trim();}
+ if(term.isEmpty()){reply("Please say what to search.");return true;}
+ try{
+ String encoded=android.net.Uri.encode(term);
+ Intent i;
+ switch(app){
+ case "youtube":
+ i=new Intent(Intent.ACTION_SEARCH).setPackage("com.google.android.youtube").putExtra(android.app.SearchManager.QUERY,term);
+ if(i.resolveActivity(getPackageManager())==null)i=new Intent(Intent.ACTION_VIEW,android.net.Uri.parse("https://www.youtube.com/results?search_query="+encoded)).setPackage("com.google.android.youtube");
+ break;
+ case "chrome":
+ i=new Intent(Intent.ACTION_VIEW,android.net.Uri.parse("https://www.google.com/search?q="+encoded)).setPackage("com.android.chrome");break;
+ case "google":
+ i=new Intent(Intent.ACTION_WEB_SEARCH).putExtra(android.app.SearchManager.QUERY,term);break;
+ case "spotify":
+ i=new Intent("android.media.action.MEDIA_PLAY_FROM_SEARCH").setPackage("com.spotify.music").putExtra(android.app.SearchManager.QUERY,term);break;
+ case "playstore":
+ i=new Intent(Intent.ACTION_VIEW,android.net.Uri.parse("market://search?q="+encoded)).setPackage("com.android.vending");break;
+ case "maps":
+ i=new Intent(Intent.ACTION_VIEW,android.net.Uri.parse("geo:0,0?q="+encoded));break;
+ case "instagram": case "gemini":
+ reply("Automatic search is not supported for "+app+". Opening the app instead.");
+ String pkg=app.equals("instagram")?"com.instagram.android":"com.google.android.apps.bard";
+ Intent launch=getPackageManager().getLaunchIntentForPackage(pkg);
+ if(launch!=null)startActivity(launch);else reply(app+" app not found.");
+ return true;
+ default:return false;
+ }
+ if(i.resolveActivity(getPackageManager())==null){reply("Search is unavailable for "+app+". Check if the app is installed.");return true;}
+ startActivity(i);reply("Searching "+app+" for "+term);
+ }catch(Exception e){reply("Could not start search in "+app+".");}
+ return true;
+ }
  boolean routeCommand(String original,String q){
+ if(routeAppSearch(original))return true;
  String search=null; boolean yt=q.startsWith("youtube search ")||q.startsWith("search youtube ")||q.startsWith("search on youtube ")||q.startsWith("search youtube for ");
  if(yt)search=original.replaceFirst("(?i)^(youtube search|search youtube for|search youtube|search on youtube)\\s+","").trim();
  else if(q.startsWith("google search ")||q.startsWith("search google ")||q.startsWith("search google for ")||q.startsWith("search for "))search=original.replaceFirst("(?i)^(google search|search google for|search google|search for)\\s+","").trim();
