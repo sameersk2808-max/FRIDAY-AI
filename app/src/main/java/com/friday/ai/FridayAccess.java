@@ -8,6 +8,7 @@ public class FridayAccess extends AccessibilityService {
   java.util.regex.Matcher m=java.util.regex.Pattern.compile("(?i)^(?:open\\s+)?(youtube|chrome|google|spotify|play\\s*store|maps)\\s+(?:and\\s+)?(?:search|find)(?:\\s+(?:for|about))?\\s+(.+?)\\s+(?:and\\s+)?(?:open|play)\\s+(?:the\\s+)?(first|1st|second|2nd|third|3rd)\\s+(result|video|link|song|app|place)$").matcher(command.trim());
   if(!m.matches())return false;
   String app=m.group(1).toLowerCase(java.util.Locale.ROOT).replace(" ","");if(app.equals("google"))app="chrome";
+  String type=m.group(4).toLowerCase(java.util.Locale.ROOT);if(!validResultType(app,type)){reply.accept("Unsupported result type for "+app+"; no action taken.");return true;}
   String term=m.group(2).trim();int rank=m.group(3).equalsIgnoreCase("second")||m.group(3).equalsIgnoreCase("2nd")?2:m.group(3).equalsIgnoreCase("third")||m.group(3).equalsIgnoreCase("3rd")?3:1;FridayAccess service=active;
   if(service==null){reply.accept("Enable FRIDAY accessibility to open the first result.");return true;}
   String e=android.net.Uri.encode(term);android.content.Intent i;
@@ -18,6 +19,10 @@ public class FridayAccess extends AccessibilityService {
   else i=new android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse("geo:0,0?q="+e)).setPackage("com.google.android.apps.maps");
   try{ctx.startActivity(i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));reply.accept("Searching "+app);service.openFirst(app,term,rank,ok->{reply.accept(service.diagnosticSummary);});}catch(Exception ex){reply.accept("Search unavailable in "+app);}
   return true;
+ }
+ private static boolean validResultType(String app,String type){
+  if(type.equals("result"))return true;
+  return app.equals("youtube")&&type.equals("video")||app.equals("chrome")&&type.equals("link")||app.equals("spotify")&&type.equals("song")||app.equals("playstore")&&type.equals("app")||app.equals("maps")&&type.equals("place");
  }
  private final android.os.Handler handler=new android.os.Handler(android.os.Looper.getMainLooper());
  private int generation;
@@ -35,12 +40,12 @@ public class FridayAccess extends AccessibilityService {
   final String pkg=app.equals("youtube")?"com.google.android.youtube":app.equals("chrome")?"com.android.chrome":app.equals("spotify")?"com.spotify.music":app.equals("playstore")?"com.android.vending":"com.google.android.apps.maps";
   diagnosticSummary="waiting for app screen"; actionAccepted=false; clickedFingerprint=""; beforeAddress=""; pixelAvailable=false; lastPixelSample=0; pixelSummary="not sampled"; final String[] last={""}; final int[] stable={0}; final int token=++generation; final long end=android.os.SystemClock.uptimeMillis()+20000;
   Runnable poll=new Runnable(){public void run(){
-   if(token!=generation)return;
+   if(token!=generation){done.accept(false);return;}
    AccessibilityNodeInfo root=getRootInActiveWindow();
    if(root!=null)diagnosticSummary="screen="+root.getPackageName()+" expected="+pkg; if(root!=null&&pkg.contentEquals(root.getPackageName())){
     if(!actionAccepted&&app.equals("chrome"))beforeAddress=address(root);
     if(!actionAccepted)samplePixels();
-    if(actionAccepted){if(verifyDestination(root,app)){diagnosticSummary="Verified "+app+" destination after result "+rank;done.accept(true);return;}}
+    if(actionAccepted){if(verifyDestination(root,app,term)){diagnosticSummary="Verified "+app+" destination after result "+rank;done.accept(true);return;}}
     else if(clickFirst(root,app,term,rank,last,stable)){actionAccepted=true;}
    }
    if(android.os.SystemClock.uptimeMillis()>=end){diagnosticSummary=actionAccepted?"Click accepted but destination not verified in "+app:"No verified result row in "+app+"; no click after repeated checks"; diagnostic(app+" timeout");done.accept(false);return;}
@@ -98,7 +103,7 @@ public class FridayAccess extends AccessibilityService {
    public void onFailure(int code){pixelAvailable=false;pixelSummary="screenshot unavailable";}
   });}catch(Exception ignored){pixelAvailable=false;}
  }
- private boolean verifyDestination(AccessibilityNodeInfo root,String app){
+ private boolean verifyDestination(AccessibilityNodeInfo root,String app,String term){
   java.util.ArrayList<AccessibilityNodeInfo> nodes=new java.util.ArrayList<>();collect(root,nodes,0);
   boolean marker=false;
   for(AccessibilityNodeInfo n:nodes){
