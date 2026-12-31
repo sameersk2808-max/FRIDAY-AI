@@ -21,22 +21,25 @@ public class FridayAccess extends AccessibilityService {
  }
  private final android.os.Handler handler=new android.os.Handler(android.os.Looper.getMainLooper());
  private int generation;
+ private void diagnostic(String msg){android.util.Log.i("FridayDiagnostic",msg);}
  public void openFirst(String app,String term,int rank,java.util.function.Consumer<Boolean> done){
   final String pkg=app.equals("youtube")?"com.google.android.youtube":app.equals("chrome")?"com.android.chrome":app.equals("spotify")?"com.spotify.music":app.equals("playstore")?"com.android.vending":"com.google.android.apps.maps";
   final int token=++generation; final long end=android.os.SystemClock.uptimeMillis()+12000;
   Runnable poll=new Runnable(){public void run(){
    if(token!=generation){done.accept(false);return;}
    AccessibilityNodeInfo root=getRootInActiveWindow();
-   if(root!=null&&pkg.contentEquals(root.getPackageName())&&clickFirst(root,app,term,rank)){done.accept(true);return;}
-   if(android.os.SystemClock.uptimeMillis()>=end){done.accept(false);return;}
+   if(root!=null&&pkg.contentEquals(root.getPackageName())&&clickFirst(root,app,term,rank)){diagnostic(app+" result clicked");done.accept(true);return;}
+   if(android.os.SystemClock.uptimeMillis()>=end){diagnostic(app+" timeout root="+(root==null?"null":root.getPackageName()));done.accept(false);return;}
    handler.postDelayed(this,400);
   }};handler.postDelayed(poll,700);
  }
  private boolean clickFirst(AccessibilityNodeInfo root,String app,String term,int rank){
   java.util.ArrayList<AccessibilityNodeInfo> nodes=new java.util.ArrayList<>();
   collect(root,nodes,0);
+  if(nodes.isEmpty())diagnostic(app+" no nodes");
   java.util.ArrayList<AccessibilityNodeInfo> candidates=new java.util.ArrayList<>();
   for(AccessibilityNodeInfo n:nodes){
+   CharSequence dc=n.getClassName();String di=n.getViewIdResourceName();android.util.Log.d("FridayDiagnosticNode",String.valueOf(dc)+" id="+di+" clickable="+n.isClickable());
    CharSequence t=n.getText(),c=n.getContentDescription();String text=((t==null?"":t.toString())+" "+(c==null?"":c.toString())).trim();
    String id=n.getViewIdResourceName();id=id==null?"":id.toLowerCase(java.util.Locale.ROOT);
    boolean match;
