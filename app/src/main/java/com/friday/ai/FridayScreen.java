@@ -63,6 +63,27 @@ public final class FridayScreen {
   });
  }
  static String signature(AccessibilityNodeInfo root){List<AccessibilityNodeInfo> ns=new ArrayList<>();walk(root,ns,0);StringBuilder b=new StringBuilder();for(AccessibilityNodeInfo n:ns)if(n.isVisibleToUser())b.append(n.getViewIdResourceName()).append('|').append(label(n)).append(';');return b.toString();}
- static void scroll(boolean forward,Consumer<String> reply){FridayAccess a=FridayAccess.active;if(a==null){reply.accept("Enable FRIDAY accessibility first.");return;}AccessibilityNodeInfo root=a.getRootInActiveWindow();if(root==null||self(root)){reply.accept("No external app screen available.");return;}List<AccessibilityNodeInfo> ns=new ArrayList<>();walk(root,ns,0);String before=signature(root);int action=forward?AccessibilityNodeInfo.ACTION_SCROLL_FORWARD:AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD;for(AccessibilityNodeInfo n:ns)if(usable(n)&&n.isScrollable()&&n.performAction(action)){h.postDelayed(()->{AccessibilityNodeInfo r=a.getRootInActiveWindow();reply.accept(r!=null&&!before.equals(signature(r))?"Scroll accepted; screen changed.":"Scroll accepted; change not verified.");},800);return;}reply.accept("No scrollable element accepted the action.");}
+ static void swipeScroll(FridayAccess a,boolean forward,String pkg,String before,Consumer<String> reply){
+  AccessibilityNodeInfo root=a.getRootInActiveWindow();
+  if(root==null||self(root)||!pkg.equals(String.valueOf(root.getPackageName()))||!before.equals(signature(root))){reply.accept("Scroll screen changed before swipe; no retry.");return;}
+  Rect b=new Rect();root.getBoundsInScreen(b);if(b.width()<100||b.height()<200){reply.accept("Invalid screen bounds for swipe.");return;}
+  float x=b.centerX(),y1=b.top+b.height()*(forward?.75f:.30f),y2=b.top+b.height()*(forward?.30f:.75f);
+  Path p=new Path();p.moveTo(x,y1);p.lineTo(x,y2);
+  GestureDescription g=new GestureDescription.Builder().addStroke(new GestureDescription.StrokeDescription(p,0,350)).build();
+  boolean ok=a.dispatchGesture(g,new AccessibilityService.GestureResultCallback(){
+   public void onCompleted(GestureDescription d){h.postDelayed(()->{AccessibilityNodeInfo after=a.getRootInActiveWindow();reply.accept(after!=null&&pkg.equals(String.valueOf(after.getPackageName()))&&!before.equals(signature(after))?"Scroll gesture completed; screen changed.":"Scroll gesture completed; change not verified (page may be at boundary).");},1000);}
+   public void onCancelled(GestureDescription d){reply.accept("Scroll gesture cancelled.");}
+  },h);if(!ok)reply.accept("Scroll gesture rejected.");
+ }
+ static void scroll(boolean forward,Consumer<String> reply){
+  FridayAccess a=FridayAccess.active;if(a==null){reply.accept("Enable FRIDAY accessibility first.");return;}
+  AccessibilityNodeInfo root=a.getRootInActiveWindow();if(root==null||self(root)){reply.accept("No external app screen available.");return;}
+  String before=signature(root),pkg=String.valueOf(root.getPackageName());
+  List<AccessibilityNodeInfo> ns=new ArrayList<>();walk(root,ns,0);int action=forward?AccessibilityNodeInfo.ACTION_SCROLL_FORWARD:AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD;
+  for(AccessibilityNodeInfo n:ns)if(usable(n)&&n.isScrollable()&&n.performAction(action)){
+   h.postDelayed(()->{AccessibilityNodeInfo after=a.getRootInActiveWindow();if(after!=null&&pkg.equals(String.valueOf(after.getPackageName()))&&!before.equals(signature(after)))reply.accept("Scroll accepted; screen changed.");else swipeScroll(a,forward,pkg,before,reply);},1000);return;
+  }
+  swipeScroll(a,forward,pkg,before,reply);
+ }
  static boolean route(String command,Consumer<String> reply){String q=command.trim().replaceAll("\\s+"," ");if(q.matches("(?i)^(describe (the )?(screen|this screen)|what is on (my |the )?screen|read (the |my )?screen)$")){describe(reply);return true;}java.util.regex.Matcher m=java.util.regex.Pattern.compile("(?i)^(?:tap|click) (?:on )?(.+)$").matcher(q);if(m.matches()){tap(m.group(1),reply);return true;}if(q.matches("(?i)^scroll (down|up)$")){scroll(q.toLowerCase(Locale.ROOT).endsWith("down"),reply);return true;}return false;}
 }
