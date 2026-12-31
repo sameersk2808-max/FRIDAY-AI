@@ -8,6 +8,7 @@ public final class FridayAgent {
  public static boolean handle(Context ctx,String command,Consumer<String> reply){
   if(command==null||command.trim().isEmpty())return false;
   String q=command.trim().toLowerCase(Locale.ROOT);
+  if(q.startsWith("agent ")){plan(ctx,command.substring(6).trim(),reply);return true;}
   if(q.matches("scroll up|scroll down|back|go back|home|go home")){
    FridayAccess service=FridayAccess.active;
    if(service==null)reply.accept("Enable FRIDAY accessibility first.");
@@ -15,5 +16,33 @@ public final class FridayAgent {
    return true;
   }
   return FridayAccess.executeRankedSearch(ctx,command,reply);
+ }
+ private static void plan(Context ctx,String request,Consumer<String> reply){
+  if(request.isEmpty()){reply.accept("Say what you want the agent to do.");return;}
+  MainActivity activity=MainActivity.current;
+  if(activity==null){reply.accept("Open FRIDAY to connect Gemini planning.");return;}
+  String key=activity.getPreferences(0).getString("gemini_key","");
+  if(key.isEmpty()){reply.accept("Connect Gemini in FRIDAY settings first.");return;}
+  reply.accept("Planning…");
+  new Thread(()->{
+   String planned=null;
+   try{
+    java.net.URL url=new java.net.URL("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent");
+    javax.net.ssl.HttpsURLConnection c=(javax.net.ssl.HttpsURLConnection)url.openConnection();
+    c.setRequestMethod("POST");c.setRequestProperty("Content-Type","application/json");c.setRequestProperty("x-goog-api-key",key);c.setConnectTimeout(15000);c.setReadTimeout(30000);c.setDoOutput(true);
+    String instruction="Convert the user request to ONE command: open [youtube|chrome|spotify|play store|maps] and search [query] and open first result, or second result, or third result. Only these five apps and ranks. Return plain command only. No other actions. User request: "+request;
+    org.json.JSONObject body=new org.json.JSONObject().put("contents",new org.json.JSONArray().put(new org.json.JSONObject().put("parts",new org.json.JSONArray().put(new org.json.JSONObject().put("text",instruction))));
+    try(java.io.OutputStream out=c.getOutputStream()){out.write(body.toString().getBytes("UTF-8"));}
+    if(c.getResponseCode()==200){try(java.io.InputStream in=c.getInputStream()){String raw=new String(in.readAllBytes(),java.nio.charset.StandardCharsets.UTF_8);planned=new org.json.JSONObject(raw).getJSONArray("candidates").getJSONObject(0).getJSONObject("content").getJSONArray("parts").getJSONObject(0).getString("text").trim();}}
+    c.disconnect();
+   }catch(Exception ignored){}
+   final String result=planned;
+   new android.os.Handler(android.os.Looper.getMainLooper()).post(()->{
+    if(result==null||result.length()>500||result.contains("\\n")||!result.toLowerCase(Locale.ROOT).matches("open (youtube|chrome|spotify|play store|maps) and search .+ and open (first|second|third) result")){
+     reply.accept("Gemini could not produce a supported safe plan. No action taken.");return;
+    }
+    if(!FridayAccess.executeRankedSearch(ctx,result,reply))reply.accept("Plan not supported. No action taken.");
+   });
+  }).start();
  }
 }
