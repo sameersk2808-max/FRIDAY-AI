@@ -64,6 +64,7 @@ public class FridayAccess extends AccessibilityService {
  private boolean actionAccepted;
  private String clickedFingerprint="";
  private String beforeAddress="";
+ private String expectedTitle="";
  private long lastPixelSample;
  private long pixelHash;
  private String pixelSummary="not sampled";
@@ -73,14 +74,14 @@ public class FridayAccess extends AccessibilityService {
  private void diagnostic(String msg){android.util.Log.i("FridayDiagnostic",msg);}
  public void openFirst(String app,String term,int rank,java.util.function.Consumer<Boolean> done){
   final String pkg=app.equals("youtube")?"com.google.android.youtube":app.equals("chrome")?"com.android.chrome":app.equals("spotify")?"com.spotify.music":app.equals("playstore")?"com.android.vending":"com.google.android.apps.maps";
-  diagnosticSummary="waiting for app screen"; actionAccepted=false; clickedFingerprint=""; beforeAddress=""; pixelAvailable=false; lastPixelSample=0; pixelSummary="not sampled"; final String[] last={""}; final int[] stable={0}; final int[] attempts={0}; final int token=++generation; final long end=android.os.SystemClock.uptimeMillis()+20000;
+  diagnosticSummary="waiting for app screen"; actionAccepted=false; clickedFingerprint=""; beforeAddress=""; expectedTitle=""; pixelAvailable=false; lastPixelSample=0; pixelSummary="not sampled"; final String[] last={""}; final int[] stable={0}; final int[] attempts={0}; final int token=++generation; final long end=android.os.SystemClock.uptimeMillis()+20000;
   Runnable poll=new Runnable(){public void run(){
    if(token!=generation){done.accept(false);return;}
    AccessibilityNodeInfo root=getRootInActiveWindow();
    if(root!=null)diagnosticSummary="screen="+root.getPackageName()+" expected="+pkg; if(root!=null&&pkg.contentEquals(root.getPackageName())){
     if(!actionAccepted&&app.equals("chrome"))beforeAddress=address(root);
     if(!actionAccepted)samplePixels();
-    if(actionAccepted){if(verifyDestination(root,app,term)){diagnosticSummary="Verified "+app+" destination after result "+rank;done.accept(true);return;}}
+    if(actionAccepted){if(verifyDestination(root,app,term)){diagnosticSummary="Verified matching destination title in "+app+" after result "+rank;done.accept(true);return;}}
     else if(clickFirst(root,app,term,rank,last,stable,attempts)){actionAccepted=true;}
    }
    if(android.os.SystemClock.uptimeMillis()>=end){diagnosticSummary=actionAccepted?"Click accepted but destination not verified in "+app:"No verified result row in "+app+"; no click after repeated checks"; diagnostic(app+" timeout");done.accept(false);return;}
@@ -96,6 +97,8 @@ public class FridayAccess extends AccessibilityService {
   if(candidates.size()>=rank&&stable[0]>=3&&attempts[0]<2){
    attempts[0]++;
    AccessibilityNodeInfo target=candidates.get(rank-1);
+   expectedTitle=resultTitle(target,app);
+   if(expectedTitle.isEmpty()){attempts[0]=2;diagnosticSummary="Result identity unavailable; no click.";return false;}
    boolean ok=target.performAction(AccessibilityNodeInfo.ACTION_CLICK);
    if(ok){clickedFingerprint=signature;diagnosticSummary="Click accepted; verifying "+app+" destination"+(" ("+pixelSummary+")");return true;}
   }
@@ -139,27 +142,36 @@ public class FridayAccess extends AccessibilityService {
    public void onFailure(int code){pixelAvailable=false;pixelSummary="screenshot unavailable";}
   });}catch(Exception ignored){pixelAvailable=false;}
  }
+ private String packageFor(String app){return app.equals("youtube")?"com.google.android.youtube":app.equals("chrome")?"com.android.chrome":app.equals("spotify")?"com.spotify.music":app.equals("playstore")?"com.android.vending":"com.google.android.apps.maps";}
+ private String normalized(CharSequence text){return text==null?"":text.toString().trim().toLowerCase(java.util.Locale.ROOT).replaceAll("\\s+"," ");}
+ private boolean identityId(String app,String id){
+  if(id==null)return false;
+  if(app.equals("youtube"))return id.endsWith(":id/video_title");
+  if(app.equals("spotify"))return id.endsWith(":id/track_info_view_title");
+  if(app.equals("playstore"))return id.endsWith(":id/li_title");
+  if(app.equals("maps"))return id.endsWith(":id/place_name");
+  return false;
+ }
+ private String resultTitle(AccessibilityNodeInfo row,String app){
+  if(app.equals("chrome"))return "";
+  java.util.ArrayList<AccessibilityNodeInfo> nodes=new java.util.ArrayList<>();collect(row,nodes,0);
+  for(AccessibilityNodeInfo n:nodes){String id=n.getViewIdResourceName();if(identityId(app,id)&&n.getText()!=null&&!normalized(n.getText()).isEmpty())return normalized(n.getText());}
+  return "";
+ }
  private boolean verifyDestination(AccessibilityNodeInfo root,String app,String term){
+  if(expectedTitle.isEmpty()||app.equals("chrome"))return false;
   java.util.ArrayList<AccessibilityNodeInfo> nodes=new java.util.ArrayList<>();collect(root,nodes,0);
-  boolean marker=false;
+  boolean marker=false,exact=false;
   for(AccessibilityNodeInfo n:nodes){
    if(!n.isVisibleToUser())continue;
-   String id=n.getViewIdResourceName();if(id==null)continue;
-   if(app.equals("youtube")&&(id.endsWith(":id/player_view")||id.endsWith(":id/watch_player")||id.endsWith(":id/player_control_play_pause_replay_button")))marker=true;
-   else if(app.equals("spotify")&&(id.endsWith(":id/now_playing_bar_layout")||id.endsWith(":id/track_info_view_title")))marker=true;
-   else if(app.equals("playstore")&&(id.endsWith(":id/install_button")||id.endsWith(":id/uninstall_button")))marker=true;
-   else if(app.equals("maps")&&(id.endsWith(":id/directions_button")||id.endsWith(":id/place_page_title")))marker=true;
+   String id=n.getViewIdResourceName();if(id==null||!id.startsWith(packageFor(app)+":id/"))continue;
+   if(app.equals("youtube")&&(id.endsWith(":id/player_view")||id.endsWith(":id/watch_player"))){marker=true; if(normalized(n.getContentDescription()).equals(expectedTitle))exact=true;}
+   if(app.equals("spotify")&&id.endsWith(":id/track_info_view_title")&&normalized(n.getText()).equals(expectedTitle)){marker=true;exact=true;}
+   if(app.equals("playstore")&&(id.endsWith(":id/install_button")||id.endsWith(":id/uninstall_button")))marker=true;
+   if(app.equals("playstore")&&id.endsWith(":id/title_title")&&normalized(n.getText()).equals(expectedTitle))exact=true;
+   if(app.equals("maps")&&id.endsWith(":id/place_page_title")&&normalized(n.getText()).equals(expectedTitle)){marker=true;exact=true;}
   }
-  if(app.equals("chrome")){
-   java.util.ArrayList<AccessibilityNodeInfo> rows=new java.util.ArrayList<>();collectCandidates(root,app,rows);
-   String now=address(root);return rows.isEmpty()&&!beforeAddress.isEmpty()&&!now.isEmpty()&&!now.equals(beforeAddress)&&nodes.stream().anyMatch(n->String.valueOf(n.getClassName()).endsWith("WebView"));
-  }
-  if(app.equals("spotify")){
-   java.util.ArrayList<AccessibilityNodeInfo> rows=new java.util.ArrayList<>();collectCandidates(root,app,rows);
-   StringBuilder current=new StringBuilder();for(AccessibilityNodeInfo n:rows){android.graphics.Rect b=new android.graphics.Rect();n.getBoundsInScreen(b);current.append(n.getViewIdResourceName()).append("|").append(n.getText()).append("|").append(n.getContentDescription()).append("|").append(b.toShortString()).append(";");}
-   return marker&&!current.toString().equals(clickedFingerprint);
-  }
-  return marker;
+  return marker&&exact;
  }
  private String address(AccessibilityNodeInfo root){
   java.util.ArrayList<AccessibilityNodeInfo> nodes=new java.util.ArrayList<>();collect(root,nodes,0);
@@ -172,6 +184,7 @@ public class FridayAccess extends AccessibilityService {
   for(AccessibilityNodeInfo n:all){
    if(!n.isVisibleToUser()||!n.isEnabled())continue;
    String id=n.getViewIdResourceName();String cls=String.valueOf(n.getClassName());
+   if(!app.equals("chrome")&&(id==null||!id.startsWith(packageFor(app)+":id/")))continue;
    boolean title=app.equals("youtube")&&((id!=null&&(id.endsWith(":id/video_title")||id.endsWith(":id/video_info")||id.endsWith(":id/video_metadata"))&&n.getText()!=null)||(n.getContentDescription()!=null&&n.getContentDescription().toString().toLowerCase(java.util.Locale.ROOT).startsWith("video ")))||
     app.equals("spotify")&&id!=null&&id.endsWith(":id/track_info_view_title")||
     app.equals("playstore")&&id!=null&&id.endsWith(":id/li_title")||
