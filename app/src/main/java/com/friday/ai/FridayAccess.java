@@ -16,22 +16,27 @@ public class FridayAccess extends AccessibilityService {
   else if(app.equals("spotify"))i=new android.content.Intent(android.content.Intent.ACTION_SEARCH).setPackage("com.spotify.music").putExtra(android.app.SearchManager.QUERY,term);
   else if(app.equals("playstore"))i=new android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse("market://search?q="+e)).setPackage("com.android.vending");
   else i=new android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse("geo:0,0?q="+e)).setPackage("com.google.android.apps.maps");
-  try{ctx.startActivity(i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));reply.accept("Searching "+app);service.openFirst(app,term,rank,ok->{if(!ok)reply.accept(service.diagnosticSummary);});}catch(Exception ex){reply.accept("Search unavailable in "+app);}
+  try{ctx.startActivity(i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));reply.accept("Searching "+app);service.openFirst(app,term,rank,ok->{if(ok)reply.accept(service.diagnosticSummary);else reply.accept(service.diagnosticSummary);});}catch(Exception ex){reply.accept("Search unavailable in "+app);}
   return true;
  }
  private final android.os.Handler handler=new android.os.Handler(android.os.Looper.getMainLooper());
  private int generation;
+ private boolean actionAccepted;
+ private String clickedFingerprint="";
  private static final String[][] PACKAGES={{"youtube","com.google.android.youtube"},{"chrome","com.android.chrome"},{"spotify","com.spotify.music"},{"playstore","com.android.vending"},{"maps","com.google.android.apps.maps"}};
  private String diagnosticSummary="no matching app screen";
  private void diagnostic(String msg){android.util.Log.i("FridayDiagnostic",msg);}
  public void openFirst(String app,String term,int rank,java.util.function.Consumer<Boolean> done){
   final String pkg=app.equals("youtube")?"com.google.android.youtube":app.equals("chrome")?"com.android.chrome":app.equals("spotify")?"com.spotify.music":app.equals("playstore")?"com.android.vending":"com.google.android.apps.maps";
-  diagnosticSummary="waiting for app screen"; final String[] last={""}; final int[] stable={0}; final int token=++generation; final long end=android.os.SystemClock.uptimeMillis()+20000;
+  diagnosticSummary="waiting for app screen"; actionAccepted=false; clickedFingerprint=""; final String[] last={""}; final int[] stable={0}; final int token=++generation; final long end=android.os.SystemClock.uptimeMillis()+20000;
   Runnable poll=new Runnable(){public void run(){
    if(token!=generation)return;
    AccessibilityNodeInfo root=getRootInActiveWindow();
-   if(root!=null)diagnosticSummary="screen="+root.getPackageName()+" expected="+pkg; if(root!=null&&pkg.contentEquals(root.getPackageName())&&clickFirst(root,app,term,rank,last,stable)){diagnostic(app+" result clicked");done.accept(true);return;}
-   if(android.os.SystemClock.uptimeMillis()>=end){diagnostic(app+" timeout root="+(root==null?"null":root.getPackageName()));done.accept(false);return;}
+   if(root!=null)diagnosticSummary="screen="+root.getPackageName()+" expected="+pkg; if(root!=null&&pkg.contentEquals(root.getPackageName())){
+    if(actionAccepted){if(verifyDestination(root,app)){diagnosticSummary="Verified "+app+" destination after result "+rank;done.accept(true);return;}}
+    else if(clickFirst(root,app,term,rank,last,stable)){actionAccepted=true;}
+   }
+   if(android.os.SystemClock.uptimeMillis()>=end){diagnosticSummary=actionAccepted?"Click accepted but destination not verified in "+app:"No verified result row in "+app+"; no click"; diagnostic(app+" timeout");done.accept(false);return;}
    handler.postDelayed(this,400);
   }};handler.postDelayed(poll,700);
  }
@@ -44,7 +49,7 @@ public class FridayAccess extends AccessibilityService {
   if(candidates.size()>=rank&&stable[0]>=3){
    AccessibilityNodeInfo target=candidates.get(rank-1);
    boolean ok=target.performAction(AccessibilityNodeInfo.ACTION_CLICK);
-   if(ok){diagnosticSummary="Opened "+app+" result "+rank;return true;}
+   if(ok){clickedFingerprint=signature;diagnosticSummary="Click accepted; verifying "+app+" destination";return true;}
   }
   java.util.ArrayList<AccessibilityNodeInfo> nodes=new java.util.ArrayList<>();
   collect(root,nodes,0);
@@ -72,6 +77,28 @@ public class FridayAccess extends AccessibilityService {
   }
   diagnosticSummary="Result not verified for "+app+"; no automatic click; nodes="+nodes.size()+"; visible="+visible+"; scrollable="+scrollable+"; stable="+stable[0]+"; candidates="+candidates.size()+"; classes="+android.text.TextUtils.join(",",classes)+"; resultRoles="+android.text.TextUtils.join(",",sample);
   return false;
+ }
+ private boolean verifyDestination(AccessibilityNodeInfo root,String app){
+  java.util.ArrayList<AccessibilityNodeInfo> nodes=new java.util.ArrayList<>();collect(root,nodes,0);
+  boolean marker=false;
+  for(AccessibilityNodeInfo n:nodes){
+   if(!n.isVisibleToUser())continue;
+   String id=n.getViewIdResourceName();if(id==null)continue;
+   if(app.equals("youtube")&&(id.endsWith(":id/player_view")||id.endsWith(":id/watch_player")||id.endsWith(":id/player_control_play_pause_replay_button")))marker=true;
+   else if(app.equals("spotify")&&(id.endsWith(":id/now_playing_bar_layout")||id.endsWith(":id/track_info_view_title")))marker=true;
+   else if(app.equals("playstore")&&(id.endsWith(":id/install_button")||id.endsWith(":id/uninstall_button")))marker=true;
+   else if(app.equals("maps")&&(id.endsWith(":id/directions_button")||id.endsWith(":id/place_page_title")))marker=true;
+  }
+  if(app.equals("chrome")){
+   java.util.ArrayList<AccessibilityNodeInfo> rows=new java.util.ArrayList<>();collectCandidates(root,app,rows);
+   return rows.isEmpty()&&nodes.stream().anyMatch(n->String.valueOf(n.getClassName()).endsWith("WebView"));
+  }
+  if(app.equals("spotify")){
+   java.util.ArrayList<AccessibilityNodeInfo> rows=new java.util.ArrayList<>();collectCandidates(root,app,rows);
+   StringBuilder current=new StringBuilder();for(AccessibilityNodeInfo n:rows){android.graphics.Rect b=new android.graphics.Rect();n.getBoundsInScreen(b);current.append(n.getViewIdResourceName()).append("|").append(n.getText()).append("|").append(n.getContentDescription()).append("|").append(b.toShortString()).append(";");}
+   return marker&&!current.toString().equals(clickedFingerprint);
+  }
+  return marker;
  }
  private void collectCandidates(AccessibilityNodeInfo root,String app,java.util.List<AccessibilityNodeInfo> out){
   java.util.ArrayList<AccessibilityNodeInfo> all=new java.util.ArrayList<>();collect(root,all,0);
