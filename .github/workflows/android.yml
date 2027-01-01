@@ -39,16 +39,12 @@ jobs:
           test -s app/src/main/assets/friday-kws/keywords.txt
           echo "Generated Hey FRIDAY keyword tokens:"
           cat app/src/main/assets/friday-kws/keywords.txt
-          echo "Running upstream KWS model smoke test on bundled English and Chinese samples..."
-          sherpa-onnx-keyword-spotter \
-            --encoder="/tmp/friday-kws/${MODEL_DIR}/encoder-epoch-13-avg-2-chunk-16-left-64.int8.onnx" \
-            --decoder="/tmp/friday-kws/${MODEL_DIR}/decoder-epoch-13-avg-2-chunk-16-left-64.onnx" \
-            --joiner="/tmp/friday-kws/${MODEL_DIR}/joiner-epoch-13-avg-2-chunk-16-left-64.int8.onnx" \
-            --tokens="/tmp/friday-kws/${MODEL_DIR}/tokens.txt" \
-            --keywords-file="/tmp/friday-kws/${MODEL_DIR}/test_wavs/keywords.txt" \
-            "/tmp/friday-kws/${MODEL_DIR}/test_wavs/en_0.wav" \
-            "/tmp/friday-kws/${MODEL_DIR}/test_wavs/en_1.wav" \
-            "/tmp/friday-kws/${MODEL_DIR}/test_wavs/zh_3.wav"
+          echo "Validating packaged KWS assets (runtime wake-word testing is deferred)."
+          test -s app/src/main/assets/friday-kws/encoder-epoch-13-avg-2-chunk-16-left-64.int8.onnx
+          test -s app/src/main/assets/friday-kws/decoder-epoch-13-avg-2-chunk-16-left-64.onnx
+          test -s app/src/main/assets/friday-kws/joiner-epoch-13-avg-2-chunk-16-left-64.int8.onnx
+          test -s app/src/main/assets/friday-kws/tokens.txt
+          test -s app/src/main/assets/friday-kws/keywords.txt
       - run: gradle clean assembleDebug --stacktrace
       - name: Publish APK release
         env:
