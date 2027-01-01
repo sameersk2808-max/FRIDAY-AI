@@ -1,0 +1,94 @@
+package com.friday.ai;
+
+import android.app.AlarmManager;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+import android.os.Build;
+import java.util.Calendar;
+
+/**
+ * Daily briefing/planner notification scheduler.
+ * Times are configurable by the app; this class does not assume a user's routine.
+ */
+public final class FridayDailyIntelligence {
+    public static final String ACTION_MORNING = "com.friday.ai.DAILY_MORNING_BRIEFING";
+    public static final String ACTION_NIGHT = "com.friday.ai.DAILY_NIGHT_PLANNER";
+    private static final String CHANNEL = "friday_daily_intelligence";
+
+    private FridayDailyIntelligence() {}
+
+    public static void schedule(Context context, int morningHour, int morningMinute,
+                                int nightHour, int nightMinute) {
+        scheduleOne(context, ACTION_MORNING, 1001, morningHour, morningMinute);
+        scheduleOne(context, ACTION_NIGHT, 1002, nightHour, nightMinute);
+        context.getSharedPreferences("friday_daily", Context.MODE_PRIVATE).edit()
+                .putInt("morning_hour", morningHour).putInt("morning_minute", morningMinute)
+                .putInt("night_hour", nightHour).putInt("night_minute", nightMinute)
+                .putBoolean("daily_enabled", true).apply();
+    }
+
+    public static void restore(Context context) {
+        android.content.SharedPreferences p = context.getSharedPreferences("friday_daily", Context.MODE_PRIVATE);
+        if (!p.getBoolean("daily_enabled", false)) return;
+        schedule(context, p.getInt("morning_hour", 7), p.getInt("morning_minute", 0),
+                p.getInt("night_hour", 21), p.getInt("night_minute", 0));
+    }
+
+    private static void scheduleOne(Context context, String action, int requestCode, int hour, int minute) {
+        if (hour < 0 || hour > 23 || minute < 0 || minute > 59) return;
+        AlarmManager manager = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
+        if (manager == null) return;
+        Intent intent = new Intent(context, FridayDailyReceiver.class).setAction(action);
+        PendingIntent pending = PendingIntent.getBroadcast(context, requestCode, intent,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        Calendar next = Calendar.getInstance();
+        next.set(Calendar.HOUR_OF_DAY, hour);
+        next.set(Calendar.MINUTE, minute);
+        next.set(Calendar.SECOND, 0);
+        next.set(Calendar.MILLISECOND, 0);
+        if (!next.after(Calendar.getInstance())) next.add(Calendar.DAY_OF_YEAR, 1);
+        manager.setInexactRepeating(AlarmManager.RTC_WAKEUP, next.getTimeInMillis(),
+                AlarmManager.INTERVAL_DAY, pending);
+    }
+
+    static void show(Context context, boolean morning) {
+        NotificationManager manager = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (manager == null) return;
+        if (Build.VERSION.SDK_INT >= 26) {
+            manager.createNotificationChannel(new NotificationChannel(CHANNEL, "FRIDAY Daily Intelligence",
+                    NotificationManager.IMPORTANCE_DEFAULT));
+        }
+        String title = morning ? "FRIDAY — Morning briefing" : "FRIDAY — Plan tomorrow";
+        String body = morning
+                ? "Tap to hear today's news, current affairs and your schedule."
+                : "Tap to prepare tomorrow's schedule and reminders.";
+        Intent open = new Intent(context, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                .putExtra("daily_prompt", morning ? "Give me today's Telangana, India and world top news, current affairs, and my schedule." :
+                        "Prepare tomorrow's schedule using my saved tasks and preferences. Ask me for missing details.");
+        PendingIntent content = PendingIntent.getActivity(context, morning ? 1101 : 1102, open,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        android.app.Notification.Builder builder = Build.VERSION.SDK_INT >= 26
+                ? new android.app.Notification.Builder(context, CHANNEL)
+                : new android.app.Notification.Builder(context);
+        manager.notify(morning ? 2101 : 2102, builder.setSmallIcon(android.R.drawable.ic_dialog_info)
+                .setContentTitle(title).setContentText(body).setContentIntent(content).setAutoCancel(true).build());
+    }
+
+    public static class Receiver extends BroadcastReceiver {
+        @Override public void onReceive(Context context, Intent intent) {
+            if (intent == null) return;
+            show(context, ACTION_MORNING.equals(intent.getAction()));
+        }
+    }
+
+    public static class BootReceiver extends BroadcastReceiver {
+        @Override public void onReceive(Context context, Intent intent) {
+            if (intent != null && (Intent.ACTION_BOOT_COMPLETED.equals(intent.getAction())
+                    || Intent.ACTION_MY_PACKAGE_REPLACED.equals(intent.getAction()))) restore(context);
+        }
+    }
+}
