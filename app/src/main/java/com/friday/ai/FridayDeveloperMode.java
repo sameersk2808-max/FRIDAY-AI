@@ -75,7 +75,7 @@ public final class FridayDeveloperMode {
 
     private static boolean hasAnyProviderKey(Context c) {
         for (String name : new String[]{"gemini_key", "cloudflare_token", "openrouter_key"}) {
-            if (!c.getPreferences(0).getString(name, "").trim().isEmpty()) return true;
+            if (!c.getSharedPreferences(c.getClass().getSimpleName() + "_preferences", Context.MODE_PRIVATE).getString(name, "").trim().isEmpty()) return true;
         }
         return false;
     }
