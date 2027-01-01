@@ -351,6 +351,20 @@ private void collectCandidates(AccessibilityNodeInfo root,String app,java.util.L
   reply.accept("This app does not allow FRIDAY to insert text here.");return false;
  }
  public void onServiceConnected(){super.onServiceConnected();android.accessibilityservice.AccessibilityServiceInfo info=getServiceInfo();info.flags|=android.accessibilityservice.AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS;setServiceInfo(info);active=this;} public void onAccessibilityEvent(AccessibilityEvent e){} public void onInterrupt(){generation++;handler.removeCallbacksAndMessages(null);} public void onDestroy(){generation++;handler.removeCallbacksAndMessages(null);if(active==this)active=null;super.onDestroy();}
- public boolean control(String q){if(q.matches("open notifications|show notifications"))return performGlobalAction(GLOBAL_ACTION_NOTIFICATIONS);if(q.matches("open quick settings|show quick settings"))return performGlobalAction(GLOBAL_ACTION_QUICK_SETTINGS);if(q.matches("open recent apps|show recent apps"))return performGlobalAction(GLOBAL_ACTION_RECENTS);if(q.equals("back")||q.equals("go back"))return performGlobalAction(GLOBAL_ACTION_BACK);if(q.equals("home")||q.equals("go home"))return performGlobalAction(GLOBAL_ACTION_HOME);int a=q.equals("scroll down")?AccessibilityNodeInfo.ACTION_SCROLL_FORWARD:q.equals("scroll up")?AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD:0;return a!=0&&scroll(getRootInActiveWindow(),a,0);}
- private boolean scroll(AccessibilityNodeInfo n,int a,int d){if(n==null||d>30)return false;if(n.isScrollable()&&n.performAction(a))return true;for(int i=0;i<n.getChildCount();i++)if(scroll(n.getChild(i),a,d+1))return true;return false;}
+ public boolean control(String q){
+  String v=q==null?"":q.toLowerCase(java.util.Locale.ROOT).trim().replaceAll("\\s+"," ");
+  if(v.matches("open notifications|show notifications|notifications"))return performGlobalAction(GLOBAL_ACTION_NOTIFICATIONS);
+  if(v.matches("open quick settings|show quick settings|quick settings|open quick panel|show quick panel|control center"))return performGlobalAction(GLOBAL_ACTION_QUICK_SETTINGS);
+  if(v.matches("open recent apps|show recent apps|recent apps"))return performGlobalAction(GLOBAL_ACTION_RECENTS);
+  if(v.equals("back")||v.equals("go back"))return performGlobalAction(GLOBAL_ACTION_BACK);
+  if(v.equals("home")||v.equals("go home"))return performGlobalAction(GLOBAL_ACTION_HOME);
+  int action=v.equals("scroll down")?AccessibilityNodeInfo.ACTION_SCROLL_FORWARD:v.equals("scroll up")?AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD:0;
+  if(action==0)return false;
+  if(android.os.Build.VERSION.SDK_INT>=34){int global=v.equals("scroll down")?GLOBAL_ACTION_SCROLL_FORWARD:GLOBAL_ACTION_SCROLL_BACKWARD;if(performGlobalAction(global))return true;}
+  if(scroll(getRootInActiveWindow(),action,0))return true;
+  android.util.DisplayMetrics dm=getResources().getDisplayMetrics();float x=dm.widthPixels*0.5f,y1=dm.heightPixels*(v.equals("scroll down")?0.78f:0.30f),y2=dm.heightPixels*(v.equals("scroll down")?0.28f:0.78f);
+  android.graphics.Path path=new android.graphics.Path();path.moveTo(x,y1);path.lineTo(x,y2);
+  return dispatchGesture(new GestureDescription.Builder().addStroke(new GestureDescription.StrokeDescription(path,0,380)).build(),null,null);
+ }
+ private boolean scroll(AccessibilityNodeInfo n,int a,int d){if(n==null||d>30)return false;if(n.isScrollable()&&n.isEnabled()&&n.isVisibleToUser()&&n.performAction(a))return true;for(int i=0;i<n.getChildCount();i++)if(scroll(n.getChild(i),a,d+1))return true;return false;}
 }
