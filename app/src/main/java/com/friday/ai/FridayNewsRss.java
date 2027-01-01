@@ -26,11 +26,12 @@ public final class FridayNewsRss {
         if (telangana.isEmpty() && india.isEmpty() && world.isEmpty()) return "";
         StringBuilder out = new StringBuilder("Latest news headlines (Google News RSS)\n");
         out.append("Telangana\n");
-        appendItems(out, telangana, "No Telangana headlines could be fetched.");
+        HashSet<String> allSeen = new HashSet<>();
+        appendItems(out, telangana, "No Telangana headlines could be fetched.", allSeen);
         out.append("\nIndia\n");
-        appendItems(out, india, "No India headlines could be fetched.");
+        appendItems(out, india, "No India headlines could be fetched.", allSeen);
         out.append("\nWorld\n");
-        appendItems(out, world, "No World headlines could be fetched.");
+        appendItems(out, world, "No World headlines could be fetched.", allSeen);
         out.append("\nThese are live RSS headlines, not AI-written summaries. Open the article link to verify details.");
         return out.toString();
     }
@@ -40,10 +41,12 @@ public final class FridayNewsRss {
         NewsItem(String title, String url) { this.title = title; this.url = url; }
     }
 
-    private static void appendItems(StringBuilder out, ArrayList<NewsItem> items, String empty) {
+    private static void appendItems(StringBuilder out, ArrayList<NewsItem> items, String empty, HashSet<String> allSeen) {
         if (items.isEmpty()) { out.append(empty).append('\n'); return; }
         for (int i = 0; i < items.size(); i++) {
             NewsItem item = items.get(i);
+            String normalized = item.title.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", " ").trim();
+            if (!allSeen.add(normalized)) continue;
             out.append(i + 1).append(". ").append(item.title).append('\n');
             if (item.url.startsWith("https://") || item.url.startsWith("http://"))
                 out.append("Read Full Article: ").append(item.url).append('\n');
