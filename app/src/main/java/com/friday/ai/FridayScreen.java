@@ -94,5 +94,20 @@ public final class FridayScreen {
   }
   swipeScroll(a,forward,pkg,before,reply);
  }
- static boolean route(String command,Consumer<String> reply){String q=command.trim().replaceAll("\\s+"," ");if(q.matches("(?i)^(describe (the )?(screen|this screen)|what is on (my |the )?screen|read (the |my )?screen)$")){describe(reply);return true;}java.util.regex.Matcher m=java.util.regex.Pattern.compile("(?i)^(?:tap|click) (?:on )?(.+)$").matcher(q);if(m.matches()){tap(m.group(1),reply);return true;}if(q.matches("(?i)^scroll (down|up)$")){scroll(q.toLowerCase(Locale.ROOT).endsWith("down"),reply);return true;}return false;}
+ static boolean route(String command,Consumer<String> reply){
+  String q=command.trim().replaceAll("\\s+"," ");
+  if(q.matches("(?i)^(describe (the )?(screen|this screen)|what is on (my |the )?screen|read (the |my )?screen)$")){describe(reply);return true;}
+  if(q.matches("(?i)^(back|go back|home|go home|open notifications|show notifications|open quick settings|show quick settings|open recent apps|show recent apps)$")){
+   FridayAccess a=FridayAccess.active;
+   if(a==null){reply.accept("Enable FRIDAY Accessibility in Android Settings first.");return true;}
+   String action=q.toLowerCase(Locale.ROOT);
+   boolean ok=a.control(action);
+   reply.accept(ok?"System navigation action accepted: "+action+".":"Android rejected the system navigation action.");
+   return true;
+  }
+  java.util.regex.Matcher m=java.util.regex.Pattern.compile("(?i)^(?:tap|click) (?:on )?(.+)$").matcher(q);
+  if(m.matches()){tap(m.group(1),reply);return true;}
+  if(q.matches("(?i)^scroll (down|up)$")){scroll(q.toLowerCase(Locale.ROOT).endsWith("down"),reply);return true;}
+  return false;
+ }
 }
