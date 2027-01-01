@@ -151,7 +151,8 @@ public final class FridayDailyIntelligence {
     public static class Receiver extends BroadcastReceiver {
         @Override public void onReceive(Context context, Intent intent) {
             if (intent == null) return;
-            if ("com.friday.ai.TASK_REMINDER".equals(intent.getAction())) { showTask(context, intent.getStringExtra("task_id"), intent.getStringExtra("task_title")); return; }\n            show(context, ACTION_MORNING.equals(intent.getAction()));
+            if ("com.friday.ai.TASK_REMINDER".equals(intent.getAction())) { showTask(context, intent.getStringExtra("task_id"), intent.getStringExtra("task_title")); return; }
+            show(context, ACTION_MORNING.equals(intent.getAction()));
         }
     }
 
