@@ -17,7 +17,7 @@ public class FridayNotificationListener extends NotificationListenerService {
     @Override public void onCreate(){super.onCreate(); tts=new TextToSpeech(this,s->{ready=s==TextToSpeech.SUCCESS;if(ready)tts.setLanguage(Locale.forLanguageTag("en-IN"));});}
     @Override public void onNotificationPosted(StatusBarNotification sbn){
         if(sbn==null||sbn.getPackageName().equals(getPackageName()))return;
-        Notification n=sbn.getNotification(); if(n==null||n.extras==null||n.isGroupSummary())return;
+        Notification n=sbn.getNotification(); if(n==null||n.extras==null||((n.flags & Notification.FLAG_GROUP_SUMMARY) != 0))return;
         CharSequence title=n.extras.getCharSequence(Notification.EXTRA_TITLE);
         CharSequence text=n.extras.getCharSequence(Notification.EXTRA_BIG_TEXT);
         if(TextUtils.isEmpty(text))text=n.extras.getCharSequence(Notification.EXTRA_TEXT);
