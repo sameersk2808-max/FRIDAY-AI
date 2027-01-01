@@ -35,23 +35,6 @@ public class MainActivity extends Activity {
   android.widget.Button usageButton=new android.widget.Button(this);usageButton.setText("Check OpenRouter usage");usageButton.setOnClickListener(v->checkOpenRouterUsage());panel.addView(usageButton);
   new AlertDialog.Builder(this).setTitle("AI providers").setMessage("FRIDAY tries Gemini first, then OpenRouter. Keep keys private. OpenRouter usage may have limits or charges depending on the selected route.").setView(panel).setPositiveButton("Save",(d,b)->{getPreferences(0).edit().putString("gemini_key",gemini.getText().toString().trim()).putString("openrouter_key",router.getText().toString().trim()).apply();reply("AI provider keys saved. Gemini is primary; OpenRouter is backup.");}).setNegativeButton("Cancel",null).setNeutralButton("Clear keys",(d,b)->{getPreferences(0).edit().remove("gemini_key").remove("openrouter_key").apply();reply("AI provider keys cleared.");}).show();
  });}
- void askAI(String question){reply("Thinking…");new Thread(()->{
-  String geminiKey=getPreferences(0).getString("gemini_key","");String routerKey=getPreferences(0).getString("openrouter_key","");
-  if(isNewsRequest(question)){String headlines=FridayNewsRss.fetch();if(!headlines.isEmpty()){String explained=null;String prompt="Create a short FRIDAY morning briefing. Keep each English RSS headline exactly unchanged. Under each headline write a useful explanation of 3-5 short lines in natural Telugu-English mix (Tenglish), covering what happened, who is involved, why it matters, and any key context supported by the headline; do not add guesses, warnings, disclaimers, or phrases like I cannot verify/open the article. Put the original article URL as a simple clickable Read link directly below the explanation. Keep Telangana and India sections. At the end show Saved Schedule and reproduce every saved task and time exactly from the user request. If there are no tasks, say No saved tasks. Do not add a long greeting or extra commentary.\\n\\nUSER REQUEST AND SAVED SCHEDULE:\\n"+question+"\\n\\nRSS HEADLINES:\\n"+headlines; if(!geminiKey.isEmpty()){try{explained=requestGemini(prompt,geminiKey);}catch(Exception ignored){}}if(isProviderFailure(explained)&&!routerKey.isEmpty()){try{explained=requestOpenRouter(prompt,routerKey);}catch(Exception ignored){}}final String result=isProviderFailure(explained)?headlines:explained;runOnUiThread(()->reply(result));return;}runOnUiThread(()->reply("Live news RSS feeds are currently unavailable. I will not invent headlines. Please check your internet connection and try again."));return;}
-  String answer=null;
-  if(!geminiKey.isEmpty()){try{answer=requestGemini(question,geminiKey);}catch(Exception ignored){}}
-  if(isProviderFailure(answer)&&!routerKey.isEmpty()){runOnUiThread(()->reply("Gemini unavailable. Switching to OpenRouter…"));try{answer=requestOpenRouter(question,routerKey);}catch(Exception ignored){}}
-  if(isProviderFailure(answer)){answer="Cloud AI providers are unavailable. Local AI fallback is not installed in this build yet. Check your provider keys, quota, or connection.";}
-  final String result=answer;
-  try{synchronized(historyLock){if(result!=null&&!result.startsWith("Cloud AI providers are unavailable")&&!result.startsWith("Gemini request failed")&&!result.startsWith("OpenRouter request failed")&&!result.startsWith("AI request failed")){conversationHistory.add(new org.json.JSONObject().put("role","user").put("parts",new org.json.JSONArray().put(new org.json.JSONObject().put("text",question))));conversationHistory.add(new org.json.JSONObject().put("role","model").put("parts",new org.json.JSONArray().put(new org.json.JSONObject().put("text",result))));while(conversationHistory.size()>100)conversationHistory.remove(0);persistConversationHistory();}}}catch(Exception ignored){}
-  runOnUiThread(()->reply(result));
-  if(result!=null&&!result.startsWith("Cloud AI providers are unavailable")&&!result.startsWith("Gemini request failed")&&!result.startsWith("OpenRouter request failed")&&!result.startsWith("AI request failed")&&!geminiKey.isEmpty())extractLongTermMemory(question,result,geminiKey);
- }).start();}
- boolean isNewsRequest(String question){String q=question==null?"":question.toLowerCase(Locale.ROOT);return q.contains("news")||q.contains("headlines")||q.contains("current affairs");}
- boolean isProviderFailure(String value){return value==null||value.startsWith("Gemini request failed")||value.startsWith("Gemini could not respond")||value.startsWith("OpenRouter request failed")||value.startsWith("OpenRouter could not respond")||value.startsWith("AI request failed");}
- String requestGemini(String question,String key)throws Exception{
-  java.net.HttpURLConnection c=(java.net.HttpURLConnection)new java.net.URL("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent").openConnection();
-  c.setRequestMethod("POST");c.setRequestProperty("Content-Type","application/json");c.setRequestProperty("x-goog-api-key",key);c.setConnectTimeout(15000);c.setReadTimeout(30000);c.setDoOutput(true);
  @JavascriptInterface public void manageMemories(){runOnUiThread(()->{
   org.json.JSONArray facts=FridayMemory.read(this);
   if(facts.length()==0){new AlertDialog.Builder(this).setTitle("FRIDAY Memory").setMessage("No saved memories yet.").setPositiveButton("Close",null).show();return;}
@@ -77,6 +60,23 @@ public class MainActivity extends Activity {
   else new AlertDialog.Builder(this).setTitle("Clear conversation history?").setMessage("This permanently clears the saved AI context and starts a clean conversation. Long-term memories are kept.").setNegativeButton("Cancel",null).setPositiveButton("Clear",(dd,which)->{clearConversationHistory();if(w!=null)w.evaluateJavascript("if(typeof resetChat==='function'){resetChat();}",null);reply("Conversation history cleared. Long-term memories are unchanged.");}).show();
  }).show());}
  void clearConversationHistory(){synchronized(historyLock){conversationHistory.clear();}getPreferences(0).edit().remove("conversation_history").apply();}
+ void askAI(String question){reply("Thinking…");new Thread(()->{
+  String geminiKey=getPreferences(0).getString("gemini_key","");String routerKey=getPreferences(0).getString("openrouter_key","");
+  if(isNewsRequest(question)){String headlines=FridayNewsRss.fetch();if(!headlines.isEmpty()){String explained=null;String prompt="Create a short FRIDAY morning briefing. Keep each English RSS headline exactly unchanged. Under each headline write a useful explanation of 3-5 short lines in natural Telugu-English mix (Tenglish), covering what happened, who is involved, why it matters, and any key context supported by the headline; do not add guesses, warnings, disclaimers, or phrases like I cannot verify/open the article. Put the original article URL as a simple clickable Read link directly below the explanation. Keep Telangana and India sections. At the end show Saved Schedule and reproduce every saved task and time exactly from the user request. If there are no tasks, say No saved tasks. Do not add a long greeting or extra commentary.\\n\\nUSER REQUEST AND SAVED SCHEDULE:\\n"+question+"\\n\\nRSS HEADLINES:\\n"+headlines; if(!geminiKey.isEmpty()){try{explained=requestGemini(prompt,geminiKey);}catch(Exception ignored){}}if(isProviderFailure(explained)&&!routerKey.isEmpty()){try{explained=requestOpenRouter(prompt,routerKey);}catch(Exception ignored){}}final String result=isProviderFailure(explained)?headlines:explained;runOnUiThread(()->reply(result));return;}runOnUiThread(()->reply("Live news RSS feeds are currently unavailable. I will not invent headlines. Please check your internet connection and try again."));return;}
+  String answer=null;
+  if(!geminiKey.isEmpty()){try{answer=requestGemini(question,geminiKey);}catch(Exception ignored){}}
+  if(isProviderFailure(answer)&&!routerKey.isEmpty()){runOnUiThread(()->reply("Gemini unavailable. Switching to OpenRouter…"));try{answer=requestOpenRouter(question,routerKey);}catch(Exception ignored){}}
+  if(isProviderFailure(answer)){answer="Cloud AI providers are unavailable. Local AI fallback is not installed in this build yet. Check your provider keys, quota, or connection.";}
+  final String result=answer;
+  try{synchronized(historyLock){if(result!=null&&!result.startsWith("Cloud AI providers are unavailable")&&!result.startsWith("Gemini request failed")&&!result.startsWith("OpenRouter request failed")&&!result.startsWith("AI request failed")){conversationHistory.add(new org.json.JSONObject().put("role","user").put("parts",new org.json.JSONArray().put(new org.json.JSONObject().put("text",question))));conversationHistory.add(new org.json.JSONObject().put("role","model").put("parts",new org.json.JSONArray().put(new org.json.JSONObject().put("text",result))));while(conversationHistory.size()>100)conversationHistory.remove(0);persistConversationHistory();}}}catch(Exception ignored){}
+  runOnUiThread(()->reply(result));
+  if(result!=null&&!result.startsWith("Cloud AI providers are unavailable")&&!result.startsWith("Gemini request failed")&&!result.startsWith("OpenRouter request failed")&&!result.startsWith("AI request failed")&&!geminiKey.isEmpty())extractLongTermMemory(question,result,geminiKey);
+ }).start();}
+ boolean isNewsRequest(String question){String q=question==null?"":question.toLowerCase(Locale.ROOT);return q.contains("news")||q.contains("headlines")||q.contains("current affairs");}
+ boolean isProviderFailure(String value){return value==null||value.startsWith("Gemini request failed")||value.startsWith("Gemini could not respond")||value.startsWith("OpenRouter request failed")||value.startsWith("OpenRouter could not respond")||value.startsWith("AI request failed");}
+ String requestGemini(String question,String key)throws Exception{
+  java.net.HttpURLConnection c=(java.net.HttpURLConnection)new java.net.URL("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent").openConnection();
+  c.setRequestMethod("POST");c.setRequestProperty("Content-Type","application/json");c.setRequestProperty("x-goog-api-key",key);c.setConnectTimeout(15000);c.setReadTimeout(30000);c.setDoOutput(true);
   org.json.JSONArray contents=new org.json.JSONArray();synchronized(historyLock){int historyStart=Math.max(0,conversationHistory.size()-40);for(int historyIndex=historyStart;historyIndex<conversationHistory.size();historyIndex++)contents.put(conversationHistory.get(historyIndex));}contents.put(new org.json.JSONObject().put("role","user").put("parts",new org.json.JSONArray().put(new org.json.JSONObject().put("text",question))));
   org.json.JSONObject body=new org.json.JSONObject().put("contents",contents);boolean briefing=question!=null&&question.contains("Create a short FRIDAY morning briefing.");if(!briefing)body.put("tools",new org.json.JSONArray().put(new org.json.JSONObject().put("google_search",new org.json.JSONObject())));FridayPersonality.apply(body, language);body.getJSONObject("systemInstruction").getJSONArray("parts").put(new org.json.JSONObject().put("text",FridayMemory.context(this)));body.getJSONObject("systemInstruction").getJSONArray("parts").put(new org.json.JSONObject().put("text",briefing?"For this RSS briefing, use only supplied headlines and URLs. Do not add disclaimers or claim to have opened links.":"For current news and changing facts, use Google Search grounding. Never claim live verification if no sources are returned."));
   try(java.io.OutputStream o=c.getOutputStream()){o.write(body.toString().getBytes("UTF-8"));}
@@ -257,21 +257,3 @@ public class MainActivity extends Activity {
  else reply("App not found: "+name);
  return true;
  }
-
- return false;
- }
- String normalizeApp(String value){StringBuilder out=new StringBuilder();for(char c:value.toLowerCase(Locale.ROOT).toCharArray())if(Character.isLetterOrDigit(c))out.append(c);return out.toString();}
- void reply(String s){if(Looper.myLooper()!=Looper.getMainLooper()){runOnUiThread(()->reply(s));return;}if(current!=this||w==null)return;w.evaluateJavascript("show("+org.json.JSONObject.quote(s)+")",null);String spoken=s.replaceAll("(?m)^\\[([^\\]]+)\\]\\(https?://[^)]+\\)$","$1").replaceAll("(?m)^Read Full Article: https?://\\S+$","").replaceAll("https?://\\S+","");if(FridayVoice.active&&FridayVoice.instance!=null){if(!s.equals("Thinking…"))FridayVoice.instance.say(spoken);}else if(t!=null&&!s.equals("Thinking…"))t.speak(spoken,TextToSpeech.QUEUE_FLUSH,null,"friday");}
-
-  @JavascriptInterface public void checkOpenRouterUsage(){
-   runOnUiThread(()->reply("Checking OpenRouter usage…"));
-   new Thread(()->{
-    String key=getPreferences(0).getString("openrouter_key","");
-    String report=FridayProviderMonitor.checkOpenRouter(key);
-    runOnUiThread(()->{
-     if(current!=this)return;
-     new AlertDialog.Builder(this).setTitle("OpenRouter Usage").setMessage(report).setPositiveButton("OK",null).show();
-    });
-   }).start();
-  }
-}
