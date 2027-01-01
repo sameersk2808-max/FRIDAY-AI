@@ -59,20 +59,32 @@ document.getElementById('aiConfig').onclick=function(){Friday.configureAI()};
 document.getElementById('viewMemories').onclick=function(){Friday.showMemories()};
 document.getElementById('clearMemories').onclick=function(){Friday.clearMemories()};
 var voiceChoice=document.getElementById('voiceChoice');
+var voicePresets=[
+ ['jarvis','JARVIS — English · deep AI style'],
+ ['ultron','ULTRON — English · metallic AI style'],
+ ['friday','FRIDAY — English · female-style AI'],
+ ['te-female-natural','Telugu Female — Natural'],
+ ['te-female-soft','Telugu Female — Soft'],
+ ['te-male-natural','Telugu Male — Natural'],
+ ['te-jarvis','Telugu — JARVIS-inspired'],
+ ['hi-female','Hindi Female'],
+ ['hi-male','Hindi Male'],
+ ['default','Default System Voice']
+];
 function loadVoiceChoices(){
  try{
-  var choices=JSON.parse(Friday.getAvailableVoices()||'[]'),selected=Friday.getSelectedVoice()||'';
+  var choices=JSON.parse(Friday.getAvailableVoices()||'[]'),selected=Friday.getSelectedVoice()||'default';
   voiceChoice.replaceChildren();
-  var automatic=document.createElement('option');automatic.value='';automatic.textContent='Default system voice';voiceChoice.appendChild(automatic);
-  choices.forEach(function(v,index){
-   var option=document.createElement('option');option.value=v.id;
-   var lang=v.locale.toLowerCase().indexOf('te')===0?'Telugu':(v.locale.toLowerCase().indexOf('hi')===0?'Hindi':'English');
-   option.textContent=lang+' · '+v.name;voiceChoice.appendChild(option);
+  voicePresets.forEach(function(v){
+   var option=document.createElement('option');option.value=v[0];option.textContent=v[1];voiceChoice.appendChild(option);
   });
   voiceChoice.value=selected;
-  if(!voiceChoice.value)voiceChoice.value='';
-  if(choices.length===0){var empty=document.createElement('option');empty.value='';empty.textContent='No extra voices found — install voices in Android Text-to-speech settings';voiceChoice.appendChild(empty);}
- }catch(e){voiceChoice.innerHTML='<option value="">Voice list unavailable</option>';}
+  var available={en:false,te:false,hi:false};
+  choices.forEach(function(v){var l=(v.locale||'').toLowerCase();if(l.indexOf('te')===0)available.te=true;else if(l.indexOf('hi')===0)available.hi=true;else if(l.indexOf('en')===0)available.en=true;});
+  var note=document.createElement('small');note.style.cssText='display:block;color:#a9a9b5;margin-top:6px;line-height:1.4';
+  note.textContent='Presets tune pitch and speed and select a matching offline voice when installed. Robotic styles are approximations; gender and voice quality depend on your phone TTS engine. Available: '+(available.en?'English ':'')+(available.te?'Telugu ':'')+(available.hi?'Hindi':'')+'.';
+  voiceChoice.parentElement.appendChild(note);
+ }catch(e){voiceChoice.innerHTML='<option value="default">Default System Voice</option>';}
 }
 loadVoiceChoices();
 voiceChoice.onchange=function(){Friday.setVoiceChoice(voiceChoice.value);Friday.testVoice()};
