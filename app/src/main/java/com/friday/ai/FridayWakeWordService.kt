@@ -165,6 +165,7 @@ class FridayWakeWordService : Service() {
                         if (result.equals("HEY_FRIDAY", true) || result.equals("HEY FRIDAY", true)) {
                             localSpotter.reset(localStream)
                             detected = true
+                            handoff = true
                             running.set(false)
                             break
                         }
