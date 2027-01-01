@@ -7,9 +7,11 @@ public class FridayAccess extends AccessibilityService {
  static boolean executeRankedSearch(android.content.Context ctx,String command,java.util.function.Consumer<String> reply){
   java.util.regex.Matcher m=java.util.regex.Pattern.compile("(?i)^(?:open\\s+)?(youtube|chrome|google|spotify|play\\s*store|maps)\\s+(?:and\\s+)?(?:search|find)(?:\\s+(?:for|about))?\\s+(.+?)\\s+(?:and\\s+)?(?:open|play)\\s+(?:the\\s+)?(first|1st|second|2nd|third|3rd)\\s+(result|video|link|song|app|place)$").matcher(command.trim());
   if(!m.matches()){
-   java.util.regex.Matcher single=java.util.regex.Pattern.compile("(?i)^open (youtube|chrome|google) and search(?: for)? (.+)$").matcher(command.trim());
+   java.util.regex.Matcher single=java.util.regex.Pattern.compile("(?i)^open (youtube|chrome|google|play\\s*store) and search(?: for)? (.+)$").matcher(command.trim());
    if(!single.matches())return searchInstalled(ctx,command,reply);
-   String app=single.group(1).equalsIgnoreCase("youtube")?"youtube":"chrome";String term=single.group(2).trim();
+   String spokenApp=single.group(1).toLowerCase(java.util.Locale.ROOT);String term=single.group(2).trim();
+   if(spokenApp.startsWith("play")){String url="market://search?q="+android.net.Uri.encode(term)+"&c=apps";try{ctx.startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse(url)).setPackage("com.android.vending").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));reply.accept("Opened Play Store search for "+term+".");}catch(Exception ex){reply.accept("Could not open Play Store search.");}return true;}
+   String app=spokenApp.equals("youtube")?"youtube":"chrome";
    java.util.regex.Matcher trailing=java.util.regex.Pattern.compile("(?i)^(.+?)\\s+(?:and\\s+)?(?:open|play)\\s+(?:the\\s+)?(first|1st|second|2nd|third|3rd)\\s+(result|video|link|song|app|place)$").matcher(term);
    if(trailing.matches())return executeRankedSearch(ctx,"open "+app+" and search "+trailing.group(1).trim()+" play "+trailing.group(2)+" "+trailing.group(3),reply);
    String e=android.net.Uri.encode(term);
