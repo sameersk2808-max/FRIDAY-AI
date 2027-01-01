@@ -16,17 +16,22 @@ public final class FridayNewsRss {
         "https://news.google.com/rss/search?q=Telangana+when%3A1d&hl=en-IN&gl=IN&ceid=IN%3Aen";
     private static final String INDIA =
         "https://news.google.com/rss/search?q=India+when%3A1d&hl=en-IN&gl=IN&ceid=IN%3Aen";
+    private static final String WORLD =
+        "https://news.google.com/rss/search?q=world+news+when%3A1d&hl=en-IN&gl=IN&ceid=IN%3Aen";
 
     static String fetch() {
         ArrayList<NewsItem> telangana = readFeed(TELANGANA, 5);
         ArrayList<NewsItem> india = readFeed(INDIA, 5);
-        if (telangana.isEmpty() && india.isEmpty()) return "";
+        ArrayList<NewsItem> world = readFeed(WORLD, 5);
+        if (telangana.isEmpty() && india.isEmpty() && world.isEmpty()) return "";
         StringBuilder out = new StringBuilder("Latest news headlines (Google News RSS)\n");
         out.append("Telangana\n");
         appendItems(out, telangana, "No Telangana headlines could be fetched.");
         out.append("\nIndia\n");
         appendItems(out, india, "No India headlines could be fetched.");
-        out.append("\n\nThese are live RSS headlines, not AI-written summaries. Open the article link to verify details.");
+        out.append("\nWorld\n");
+        appendItems(out, world, "No World headlines could be fetched.");
+        out.append("\nThese are live RSS headlines, not AI-written summaries. Open the article link to verify details.");
         return out.toString();
     }
 
