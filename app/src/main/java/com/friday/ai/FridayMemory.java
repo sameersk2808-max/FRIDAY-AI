@@ -90,7 +90,7 @@ final class FridayMemory {
         JSONArray facts = read(context);
         if (facts.length() == 0) return "No saved long-term memories yet.";
         StringBuilder out = new StringBuilder("Saved long-term memories about the user (use only when relevant; never assume beyond these facts):");
-        for (int i = 0; i < facts.length(); i++) out.append("\\n- ").append(facts.optString(i));
+        for (int i = 0; i < facts.length(); i++) out.append("\n- ").append(facts.optString(i));
         return out.toString();
     }
 
