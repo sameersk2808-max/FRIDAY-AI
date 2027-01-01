@@ -31,6 +31,7 @@ public class MainActivity extends Activity {
   new AlertDialog.Builder(this).setTitle("AI providers").setMessage("FRIDAY tries Gemini first, then OpenRouter. Keep keys private. OpenRouter usage may have limits or charges depending on the selected route.").setView(panel).setPositiveButton("Save",(d,b)->{getPreferences(0).edit().putString("gemini_key",gemini.getText().toString().trim()).putString("openrouter_key",router.getText().toString().trim()).apply();reply("AI provider keys saved. Gemini is primary; OpenRouter is backup.");}).setNegativeButton("Cancel",null).setNeutralButton("Clear keys",(d,b)->{getPreferences(0).edit().remove("gemini_key").remove("openrouter_key").apply();reply("AI provider keys cleared.");}).show();
  });}
  void askAI(String question){reply("Thinking…");new Thread(()->{
+  if(isNewsRequest(question)){String headlines=FridayNewsRss.fetch();if(!headlines.isEmpty()){runOnUiThread(()->reply(headlines));return;}runOnUiThread(()->reply("Live news RSS feeds are currently unavailable. I will not invent headlines. Please check your internet connection and try again."));return;}
   String answer=null;String geminiKey=getPreferences(0).getString("gemini_key","");String routerKey=getPreferences(0).getString("openrouter_key","");
   if(!geminiKey.isEmpty()){try{answer=requestGemini(question,geminiKey);}catch(Exception ignored){}}
   if(isProviderFailure(answer)&&!routerKey.isEmpty()){runOnUiThread(()->reply("Gemini unavailable. Switching to OpenRouter…"));try{answer=requestOpenRouter(question,routerKey);}catch(Exception ignored){}}
@@ -40,6 +41,7 @@ public class MainActivity extends Activity {
   runOnUiThread(()->reply(result));
   if(result!=null&&!result.startsWith("Cloud AI providers are unavailable")&&!result.startsWith("Gemini request failed")&&!result.startsWith("OpenRouter request failed")&&!result.startsWith("AI request failed")&&!geminiKey.isEmpty())extractLongTermMemory(question,result,geminiKey);
  }).start();}
+ boolean isNewsRequest(String question){String q=question==null?"":question.toLowerCase(Locale.ROOT);return q.contains("news")||q.contains("headlines")||q.contains("current affairs");}
  boolean isProviderFailure(String value){return value==null||value.startsWith("Gemini request failed")||value.startsWith("Gemini could not respond")||value.startsWith("OpenRouter request failed")||value.startsWith("OpenRouter could not respond")||value.startsWith("AI request failed");}
  String requestGemini(String question,String key)throws Exception{
   java.net.HttpURLConnection c=(java.net.HttpURLConnection)new java.net.URL("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent").openConnection();
