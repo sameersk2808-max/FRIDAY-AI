@@ -25,67 +25,6 @@ public class MainActivity extends Activity {
  @JavascriptInterface public String getSavedTasks(){return FridayDailyIntelligence.getTasks(this);}
  @JavascriptInterface public void saveTasks(String json){try{org.json.JSONArray a=new org.json.JSONArray(json);if(a.length()>100){reply("Please keep the schedule to 100 tasks or fewer.");return;}FridayDailyIntelligence.saveTasks(this,a.toString());reply(a.length()+" task(s) saved. Reminders are scheduled for tomorrow.");}catch(Exception e){reply("Could not save the schedule. Please check the task details.");}}
  @JavascriptInterface public void openUrl(String value){try{android.net.Uri uri=android.net.Uri.parse(value);String scheme=uri.getScheme();if(uri.getHost()!=null&&("https".equalsIgnoreCase(scheme)||"http".equalsIgnoreCase(scheme)))startActivity(new Intent(Intent.ACTION_VIEW,uri));else reply("Invalid article link.");}catch(Exception e){reply("Could not open the article link.");}}
- @JavascriptInterface public String getAvailableVoices(){
-  org.json.JSONArray out=new org.json.JSONArray();
-  try{
-   if(t==null||t.getVoices()==null)return out.toString();
-   java.util.ArrayList<android.speech.tts.Voice> list=new java.util.ArrayList<>(t.getVoices());
-   java.util.Collections.sort(list,(a,b)->{
-    boolean at="te".equalsIgnoreCase(a.getLocale().getLanguage()),bt="te".equalsIgnoreCase(b.getLocale().getLanguage());
-    if(at!=bt)return at?-1:1;
-    boolean ae="en".equalsIgnoreCase(a.getLocale().getLanguage()),be="en".equalsIgnoreCase(b.getLocale().getLanguage());
-    if(ae!=be)return ae?-1:1;
-    return a.getName().compareToIgnoreCase(b.getName());
-   });
-   int count=0;
-   for(android.speech.tts.Voice v:list){
-    String lang=v.getLocale().getLanguage();
-    if(!"te".equalsIgnoreCase(lang)&&!"en".equalsIgnoreCase(lang)&&!"hi".equalsIgnoreCase(lang))continue;
-    if(v.isNetworkConnectionRequired())continue;
-    out.put(new org.json.JSONObject().put("id",v.getName()).put("name",v.getName()).put("locale",v.getLocale().toLanguageTag()));
-    if(++count>=10)break;
-   }
-  }catch(Exception ignored){}
-  return out.toString();
- }
- @JavascriptInterface public String getSelectedVoice(){return getPreferences(0).getString("voice_preset","default");}
- @JavascriptInterface public void setVoiceChoice(String preset){
-  if(preset==null)return;
-  String lang=preset.startsWith("te-")?"te":preset.startsWith("hi-")?"hi":"en";
-  String gender=preset.toLowerCase(java.util.Locale.ROOT).contains("female")?"female":preset.toLowerCase(java.util.Locale.ROOT).contains("male")?"male":"";
-  String chosen="";
-  try{if(t!=null&&t.getVoices()!=null){int best=-999;for(android.speech.tts.Voice v:t.getVoices()){
-   if(!lang.equalsIgnoreCase(v.getLocale().getLanguage())||v.isNetworkConnectionRequired())continue;
-   String n=v.getName().toLowerCase(java.util.Locale.ROOT);int score=0;
-   if(gender.equals("female")){if(n.contains("female")||n.contains("woman")||n.contains("fem"))score+=8;if(n.contains("male")||n.contains("man"))score-=8;}
-   if(gender.equals("male")){if(n.contains("male")||n.contains("man"))score+=8;if(n.contains("female")||n.contains("woman"))score-=8;}
-   if(v.getQuality()>=400)score+=2;if(v.getLatency()<=200)score++;
-   if(score>best){best=score;chosen=v.getName();}
-  }} }catch(Exception ignored){}
-  selectedVoiceName=chosen;
-  getPreferences(0).edit().putString("voice_preset",preset).putString("voice_name",chosen).apply();
-  float pitch=1.08f,speed=.94f;
-  if(preset.equals("jarvis")){pitch=.78f;speed=.88f;}
-  else if(preset.equals("ultron")){pitch=.68f;speed=.92f;}
-  else if(preset.equals("friday")){pitch=1.22f;speed=.96f;}
-  else if(preset.equals("te-female-soft")){pitch=1.18f;speed=.88f;}
-  else if(preset.equals("te-female-natural")){pitch=1.12f;speed=.96f;}
-  else if(preset.equals("te-male-natural")){pitch=.92f;speed=.96f;}
-  else if(preset.equals("te-jarvis")){pitch=.82f;speed=.90f;}
-  else if(preset.equals("hi-female")){pitch=1.18f;speed=.96f;}
-  else if(preset.equals("hi-male")){pitch=.92f;speed=.96f;}
-  getPreferences(0).edit().putFloat("voice_pitch",pitch).putFloat("voice_speed",speed).apply();
-  if(t!=null){t.setPitch(pitch);t.setSpeechRate(speed);applySelectedVoice(t);}
-  FridayVoice.applyVoiceSettings();
- }
- void applySelectedVoice(TextToSpeech engine){
-  if(engine==null||selectedVoiceName==null||selectedVoiceName.isEmpty())return;
-  try{for(android.speech.tts.Voice v:engine.getVoices())if(selectedVoiceName.equals(v.getName())){engine.setVoice(v);break;}}catch(Exception ignored){}
- }
- @JavascriptInterface public float getVoiceSpeed(){return getPreferences(0).getFloat("voice_speed",0.94f);}
- @JavascriptInterface public float getVoicePitch(){return getPreferences(0).getFloat("voice_pitch",1.08f);}
- @JavascriptInterface public void setVoiceSpeed(float value){float x=Math.max(0.5f,Math.min(2.0f,value));getPreferences(0).edit().putFloat("voice_speed",x).apply();if(t!=null)t.setSpeechRate(x);FridayVoice.applyVoiceSettings();}
- @JavascriptInterface public void setVoicePitch(float value){float x=Math.max(0.5f,Math.min(2.0f,value));getPreferences(0).edit().putFloat("voice_pitch",x).apply();if(t!=null)t.setPitch(x);FridayVoice.applyVoiceSettings();}
  @JavascriptInterface public void testVoice(){reply("Hello! Nenu FRIDAY. Ela help cheyyali?");}
  @JavascriptInterface public void setLanguage(String s){if(s.equals("en-IN")||s.equals("hi-IN")||s.equals("te-IN")){language=s;runOnUiThread(()->{if(t!=null){int a=t.setLanguage(Locale.forLanguageTag(s));if(a==TextToSpeech.LANG_MISSING_DATA||a==TextToSpeech.LANG_NOT_SUPPORTED)t.setLanguage(Locale.forLanguageTag("en-IN"));t.setPitch(1.08f);t.setSpeechRate(0.94f);}});}}
  @Override public void onBackPressed(){w.evaluateJavascript("goBack()",v->{if("false".equals(v))super.onBackPressed();});}
