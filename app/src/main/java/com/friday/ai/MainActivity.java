@@ -513,4 +513,5 @@ String memoryCommand=s.trim();String memoryQuery=memoryCommand.toLowerCase(Local
     });
    }).start();
   }
-  @JavascriptInterface public void openDeveloperTools(){runOnUiThread(()->new AlertDialog.Builder(this).setTitle("FRIDAY Developer Tools").setMessage(FridayDeveloperMode.report(this)+"\n\nRECENT ACTIVITY\n"+FridayDeveloperMode.logs(this)).setPositiveButton("Refresh", (d,b)->openDeveloperTools()).setNeutralButton("Clear logs",(d,b)->{FridayDeveloperMode.clear(this);reply("Developer activity logs cleared.");}).setNegativeButton("Close",null).show());}\n}\n
+  @JavascriptInterface public void openDeveloperTools(){runOnUiThread(()->new AlertDialog.Builder(this).setTitle("FRIDAY Developer Tools").setMessage(FridayDeveloperMode.report(this)+"\n\nRECENT ACTIVITY\n"+FridayDeveloperMode.logs(this)).setPositiveButton("Refresh", (d,b)->openDeveloperTools()).setNeutralButton("Clear logs",(d,b)->{FridayDeveloperMode.clear(this);reply("Developer activity logs cleared.");}).setNegativeButton("Close",null).show());}
+}
