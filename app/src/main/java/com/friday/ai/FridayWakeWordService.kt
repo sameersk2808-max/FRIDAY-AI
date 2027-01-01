@@ -176,7 +176,9 @@ class FridayWakeWordService : Service() {
                     for (sample in samples) peakSinceLevelLog = maxOf(peakSinceLevelLog, kotlin.math.abs(sample))
                     chunksSinceLevelLog++
                     if (chunksSinceLevelLog >= 50) {
-                        Log.i("FridayWakeWord", "Microphone audio active; peak=" + peakSinceLevelLog)
+                        val levelPercent = (peakSinceLevelLog * 100).toInt().coerceIn(0, 100)
+                        Log.i("FridayWakeWord", "Microphone audio active; peak=" + peakSinceLevelLog + "; level=" + levelPercent + "%")
+                        FridayVoice.setState("Wake mic active · " + levelPercent + "%")
                         chunksSinceLevelLog = 0
                         peakSinceLevelLog = 0f
                     }
