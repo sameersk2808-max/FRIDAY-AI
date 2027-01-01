@@ -89,7 +89,7 @@ public final class FridayScreen {
   AccessibilityNodeInfo root=a.getRootInActiveWindow();if(root==null||self(root)){reply.accept("No external app screen available.");return;}
   String before=signature(root),pkg=String.valueOf(root.getPackageName());
   if(a.control(forward?"scroll down":"scroll up")){
-   h.postDelayed(()->{AccessibilityNodeInfo after=a.getRootInActiveWindow();reply(after!=null&&pkg.equals(String.valueOf(after.getPackageName()))&&!before.equals(signature(after))?"Scroll completed; screen changed.":"Scroll gesture sent; screen change not verified (page may be at boundary).");},900);return;
+   h.postDelayed(()->{AccessibilityNodeInfo after=a.getRootInActiveWindow();reply.accept(after!=null&&pkg.equals(String.valueOf(after.getPackageName()))&&!before.equals(signature(after))?"Scroll completed; screen changed.":"Scroll gesture sent; screen change not verified (page may be at boundary).");},900);return;
   }
   List<AccessibilityNodeInfo> ns=new ArrayList<>();walk(root,ns,0);int action=forward?AccessibilityNodeInfo.ACTION_SCROLL_FORWARD:AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD;
   for(AccessibilityNodeInfo n:ns)if(usable(n)&&n.isScrollable()&&n.performAction(action)){
