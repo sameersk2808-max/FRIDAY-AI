@@ -20,9 +20,26 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - name: Prepare offline Hey FRIDAY model
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install sherpa-onnx
+          MODEL_DIR="sherpa-onnx-kws-zipformer-zh-en-3M-2025-12-20"
+          wget -q "https://github.com/k2-fsa/sherpa-onnx/releases/download/kws-models/${MODEL_DIR}.tar.bz2" -O /tmp/friday-kws.tar.bz2
+          mkdir -p /tmp/friday-kws
+          tar -xjf /tmp/friday-kws.tar.bz2 -C /tmp/friday-kws
+          mkdir -p app/src/main/assets/friday-kws
+          cp "/tmp/friday-kws/${MODEL_DIR}/encoder-epoch-13-avg-2-chunk-16-left-64.int8.onnx" app/src/main/assets/friday-kws/
+          cp "/tmp/friday-kws/${MODEL_DIR}/decoder-epoch-13-avg-2-chunk-16-left-64.onnx" app/src/main/assets/friday-kws/
+          cp "/tmp/friday-kws/${MODEL_DIR}/joiner-epoch-13-avg-2-chunk-16-left-64.int8.onnx" app/src/main/assets/friday-kws/
+          cp "/tmp/friday-kws/${MODEL_DIR}/tokens.txt" app/src/main/assets/friday-kws/
+          cp "/tmp/friday-kws/${MODEL_DIR}/en.phone" app/src/main/assets/friday-kws/
+          printf 'HEY FRIDAY @HEY_FRIDAY\n' > /tmp/friday-kws/keywords_raw.txt
+          sherpa-onnx-cli text2token --tokens "app/src/main/assets/friday-kws/tokens.txt" --tokens-type phone+ppinyin --lexicon "app/src/main/assets/friday-kws/en.phone" /tmp/friday-kws/keywords_raw.txt app/src/main/assets/friday-kws/keywords.txt
+          test -s app/src/main/assets/friday-kws/keywords.txt
       - run: gradle clean assembleDebug --stacktrace
       - name: Publish APK release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: debug-${{ github.run_id }}-${{ github.run_attempt }}
-        run: gh release create "$TAG" app/build/outputs/apk/debug/app-debug.apk --title "FRIDAY Debug ${{ github.run_number }}" --notes "Development APK. Voice assistant prototype." --prerelease
+        run: gh release create "$TAG" app/build/outputs/apk/debug/app-debug.apk --title "FRIDAY Debug ${{ github.run_number }}" --notes "Development APK. Offline Hey FRIDAY wake-word engine included." --prerelease
