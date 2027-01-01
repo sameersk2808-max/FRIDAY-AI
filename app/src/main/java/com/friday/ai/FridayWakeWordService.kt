@@ -35,6 +35,15 @@ class FridayWakeWordService : Service() {
 
     private val running = AtomicBoolean(false)
     private val mainHandler = Handler(Looper.getMainLooper())
+    @Volatile private var retryDelayMs = 1500L
+    private val retryRunnable = Runnable { if (getSharedPreferences("friday_wake", MODE_PRIVATE).getBoolean("enabled", false) && !handoff && !running.get()) startKeywordLoop() }
+
+    private fun scheduleRecovery() {
+        if (!getSharedPreferences("friday_wake", MODE_PRIVATE).getBoolean("enabled", false) || handoff) return
+        mainHandler.removeCallbacks(retryRunnable)
+        mainHandler.postDelayed(retryRunnable, retryDelayMs)
+        retryDelayMs = (retryDelayMs * 2).coerceAtMost(30000L)
+    }
     @Volatile private var recorder: AudioRecord? = null
     @Volatile private var spotter: KeywordSpotter? = null
     @Volatile private var stream: com.k2fsa.sherpa.onnx.OnlineStream? = null
@@ -78,7 +87,7 @@ class FridayWakeWordService : Service() {
             }
         }
 
-        if (!running.get()) startKeywordLoop()
+        if (!running.get()) { retryDelayMs = 1500L; mainHandler.removeCallbacks(retryRunnable); startKeywordLoop() }
         return START_STICKY
     }
 
@@ -190,7 +199,8 @@ class FridayWakeWordService : Service() {
                         stopSelf()
                     }, 250)
                 } else if (!handoff && getSharedPreferences("friday_wake", MODE_PRIVATE).getBoolean("enabled", false)) {
-                    FridayVoice.setState("Wake-word engine stopped")
+                    FridayVoice.setState("Wake word recovering…")
+                    scheduleRecovery()
                 }
             }
         }
@@ -205,10 +215,16 @@ class FridayWakeWordService : Service() {
 
     override fun onDestroy() {
         running.set(false)
+        mainHandler.removeCallbacks(retryRunnable)
         stopRecorder()
         active = false
         if (!handoff && getSharedPreferences("friday_wake", MODE_PRIVATE).getBoolean("enabled", false)) {
-            FridayVoice.setState("Wake word paused")
+            FridayVoice.setState("Wake word recovering…")
+            mainHandler.postDelayed({
+                if (getSharedPreferences("friday_wake", MODE_PRIVATE).getBoolean("enabled", false) && !handoff) {
+                    try { startForegroundService(Intent(this, FridayWakeWordService::class.java).setAction(ACTION_START)) } catch (_: Exception) { FridayVoice.setState("Open FRIDAY to resume wake word") }
+                }
+            }, 1500)
         } else if (!getSharedPreferences("friday_wake", MODE_PRIVATE).getBoolean("enabled", false)) {
             FridayVoice.setState("Mic OFF")
         }
