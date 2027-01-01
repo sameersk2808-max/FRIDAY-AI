@@ -500,7 +500,7 @@ String memoryCommand=s.trim();String memoryQuery=memoryCommand.toLowerCase(Local
  return false;
  }
  String normalizeApp(String value){StringBuilder out=new StringBuilder();for(char c:value.toLowerCase(Locale.ROOT).toCharArray())if(Character.isLetterOrDigit(c))out.append(c);return out.toString();}
- void reply(String s){FridayDeveloperMode.record(this,"REPLY",s);if(Looper.myLooper()!=Looper.getMainLooper()){runOnUiThread(()->reply(s));return;}if(current!=this||w==null)return;w.evaluateJavascript("show("+org.json.JSONObject.quote(s)+")",null);String spoken=s.replaceAll("(?m)^\\[([^\\]]+)\\]\\(https?://[^)]+\\)$","$1").replaceAll("(?m)^Read Full Article: https?://\\S+$","").replaceAll("https?://\\S+","");if(FridayVoice.active&&FridayVoice.instance!=null){if(!s.equals("Thinking…"))FridayVoice.instance.say(spoken);}else if(t!=null&&!s.equals("Thinking…"))t.speak(spoken,TextToSpeech.QUEUE_FLUSH,null,"friday");}
+ void reply(String s){if(Looper.myLooper()!=Looper.getMainLooper()){runOnUiThread(()->reply(s));return;}if(current!=this||w==null)return;FridayDeveloperMode.record(this,"REPLY",s);w.evaluateJavascript("show("+org.json.JSONObject.quote(s)+")",null);String spoken=s.replaceAll("(?m)^\\[([^\\]]+)\\]\\(https?://[^)]+\\)$","$1").replaceAll("(?m)^Read Full Article: https?://\\S+$","").replaceAll("https?://\\S+","");if(FridayVoice.active&&FridayVoice.instance!=null){if(!s.equals("Thinking…"))FridayVoice.instance.say(spoken);}else if(t!=null&&!s.equals("Thinking…"))t.speak(spoken,TextToSpeech.QUEUE_FLUSH,null,"friday");}
 
   @JavascriptInterface public void checkOpenRouterUsage(){
    runOnUiThread(()->reply("Checking OpenRouter usage…"));
