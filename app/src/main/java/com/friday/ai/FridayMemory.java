@@ -86,6 +86,28 @@ final class FridayMemory {
         return true;
     }
 
+    static synchronized boolean update(Context context, int index, String fact) {
+        if (fact == null) return false;
+        String clean = fact.trim().replaceAll("\\s+", " ");
+        if (clean.length() < 4 || clean.length() > 240) return false;
+        JSONArray facts = read(context);
+        if (index < 0 || index >= facts.length()) return false;
+        for (int i = 0; i < facts.length(); i++)
+            if (i != index && clean.equalsIgnoreCase(facts.optString(i))) return false;
+        facts.put(index, clean);
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, facts.toString()).apply();
+        return true;
+    }
+
+    static synchronized boolean delete(Context context, int index) {
+        JSONArray facts = read(context);
+        if (index < 0 || index >= facts.length()) return false;
+        JSONArray next = new JSONArray();
+        for (int i = 0; i < facts.length(); i++) if (i != index) next.put(facts.optString(i));
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, next.toString()).apply();
+        return true;
+    }
+
     static synchronized String context(Context context) {
         JSONArray facts = read(context);
         if (facts.length() == 0) return "No saved long-term memories yet.";
