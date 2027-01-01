@@ -94,7 +94,11 @@ final class FridayMemory {
         if (index < 0 || index >= facts.length()) return false;
         for (int i = 0; i < facts.length(); i++)
             if (i != index && clean.equalsIgnoreCase(facts.optString(i))) return false;
-        facts.put(index, clean);
+        try {
+            facts.put(index, clean);
+        } catch (org.json.JSONException e) {
+            return false;
+        }
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, facts.toString()).apply();
         return true;
     }
