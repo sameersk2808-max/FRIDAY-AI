@@ -14,6 +14,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.util.Log
 import com.k2fsa.sherpa.onnx.FeatureConfig
 import com.k2fsa.sherpa.onnx.KeywordSpotter
 import com.k2fsa.sherpa.onnx.KeywordSpotterConfig
@@ -137,7 +138,7 @@ class FridayWakeWordService : Service() {
                     modelConfig = modelConfig,
                     keywordsFile = "$modelDir/keywords.txt",
                     keywordsScore = 1.5f,
-                    keywordsThreshold = 0.35f,
+                    keywordsThreshold = 0.25f,
                     numTrailingBlanks = 1
                 )
                 localSpotter = KeywordSpotter(assetManager = assets, config = config)
@@ -162,6 +163,7 @@ class FridayWakeWordService : Service() {
                 }
                 recorder = audio
                 audio.startRecording()
+                FridayVoice.setState("Wake word ready · listening")
                 val buffer = ShortArray(SAMPLE_RATE / 10)
                 while (running.get()) {
                     val count = audio.read(buffer, 0, buffer.size)
@@ -170,8 +172,10 @@ class FridayWakeWordService : Service() {
                     localStream.acceptWaveform(samples, sampleRate = SAMPLE_RATE)
                     while (localSpotter.isReady(localStream)) {
                         localSpotter.decode(localStream)
-                        val result = localSpotter.getResult(localStream).keyword
-                        if (result.equals("HEY_FRIDAY", true) || result.equals("HEY FRIDAY", true)) {
+                        val result = localSpotter.getResult(localStream).keyword.trim()
+                        // Only one keyword is configured, so accept any non-empty KWS result.
+                        if (result.isNotEmpty()) {
+                            FridayVoice.setState("Hey FRIDAY detected · listening")
                             localSpotter.reset(localStream)
                             detected = true
                             handoff = true
@@ -181,7 +185,8 @@ class FridayWakeWordService : Service() {
                     }
                     if (detected) break
                 }
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                Log.e("FridayWakeWord", "Wake-word engine failed", e)
                 FridayVoice.setState("Wake-word engine unavailable")
             } finally {
                 try { localStream?.release() } catch (_: Exception) {}
