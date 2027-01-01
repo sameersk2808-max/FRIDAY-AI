@@ -42,7 +42,7 @@ public final class FridayDailyIntelligence {
         if (hour < 0 || hour > 23 || minute < 0 || minute > 59) return;
         AlarmManager manager = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
         if (manager == null) return;
-        Intent intent = new Intent(context, FridayDailyReceiver.class).setAction(action);
+        Intent intent = new Intent(context, Receiver.class).setAction(action);
         PendingIntent pending = PendingIntent.getBroadcast(context, requestCode, intent,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         Calendar next = Calendar.getInstance();
