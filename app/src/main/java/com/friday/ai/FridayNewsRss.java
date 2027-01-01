@@ -18,8 +18,8 @@ public final class FridayNewsRss {
         "https://news.google.com/rss/search?q=India+when%3A1d&hl=en-IN&gl=IN&ceid=IN%3Aen";
 
     static String fetch() {
-        ArrayList<String> telangana = readFeed(TELANGANA, 5);
-        ArrayList<String> india = readFeed(INDIA, 5);
+        ArrayList<NewsItem> telangana = readFeed(TELANGANA, 5);
+        ArrayList<NewsItem> india = readFeed(INDIA, 5);
         if (telangana.isEmpty() && india.isEmpty()) return "";
         StringBuilder out = new StringBuilder("Latest news headlines (Google News RSS)\n");
         out.append("Telangana\n");
@@ -30,13 +30,23 @@ public final class FridayNewsRss {
         return out.toString();
     }
 
-    private static void appendItems(StringBuilder out, ArrayList<String> items, String empty) {
-        if (items.isEmpty()) { out.append(empty).append('\n'); return; }
-        for (int i = 0; i < items.size(); i++) out.append(i + 1).append(". ").append(items.get(i)).append('\n');
+    private static final class NewsItem {
+        final String title, url;
+        NewsItem(String title, String url) { this.title = title; this.url = url; }
     }
 
-    private static ArrayList<String> readFeed(String address, int limit) {
-        ArrayList<String> items = new ArrayList<>();
+    private static void appendItems(StringBuilder out, ArrayList<NewsItem> items, String empty) {
+        if (items.isEmpty()) { out.append(empty).append('\n'); return; }
+        for (int i = 0; i < items.size(); i++) {
+            NewsItem item = items.get(i);
+            out.append(i + 1).append(". ").append(item.title).append('\n');
+            if (item.url.startsWith("https://") || item.url.startsWith("http://"))
+                out.append("Read Full Article: ").append(item.url).append('\n');
+        }
+    }
+
+    private static ArrayList<NewsItem> readFeed(String address, int limit) {
+        ArrayList<NewsItem> items = new ArrayList<>();
         HashSet<String> seen = new HashSet<>();
         HttpURLConnection connection = null;
         InputStream stream = null;
@@ -55,16 +65,19 @@ public final class FridayNewsRss {
             String currentTag = "";
             String title = "";
             String source = "";
+            String link = "";
             int event;
             while ((event = parser.next()) != XmlPullParser.END_DOCUMENT && items.size() < limit) {
                 if (event == XmlPullParser.START_TAG) {
                     currentTag = parser.getName();
                     if ("item".equals(currentTag)) {
-                        inItem = true; title = ""; source = "";
+                        inItem = true; title = ""; source = ""; link = "";
                     } else if (inItem && "source".equals(currentTag)) {
                         source = parser.nextText().trim();
                     } else if (inItem && "title".equals(currentTag)) {
                         title = parser.nextText().trim();
+                    } else if (inItem && "link".equals(currentTag)) {
+                        link = parser.nextText().trim();
                     }
                 } else if (event == XmlPullParser.END_TAG && "item".equals(parser.getName())) {
                     inItem = false;
@@ -72,7 +85,7 @@ public final class FridayNewsRss {
                         String clean = title.replaceAll("\\s+-\\s+[^-]+$", "").trim();
                         String key = clean.toLowerCase(Locale.ROOT);
                         if (seen.add(key)) {
-                            items.add(clean + (source.isEmpty() ? "" : " — " + source));
+                            items.add(new NewsItem(clean + (source.isEmpty() ? "" : " — " + source), link));
                         }
                     }
                 }
