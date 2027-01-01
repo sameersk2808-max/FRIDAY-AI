@@ -31,11 +31,21 @@ public final class FridayDailyIntelligence {
                 .putBoolean("daily_enabled", true).apply();
     }
 
+    public static void scheduleNightOnly(Context context, int nightHour, int nightMinute) {
+        scheduleOne(context, ACTION_NIGHT, 1002, nightHour, nightMinute);
+        context.getSharedPreferences("friday_daily", Context.MODE_PRIVATE).edit()
+                .putInt("night_hour", nightHour).putInt("night_minute", nightMinute)
+                .putBoolean("night_enabled", true).apply();
+    }
+
     public static void restore(Context context) {
         android.content.SharedPreferences p = context.getSharedPreferences("friday_daily", Context.MODE_PRIVATE);
-        if (!p.getBoolean("daily_enabled", false)) return;
-        schedule(context, p.getInt("morning_hour", 7), p.getInt("morning_minute", 0),
-                p.getInt("night_hour", 21), p.getInt("night_minute", 0));
+        if (p.getBoolean("daily_enabled", false)) {
+            schedule(context, p.getInt("morning_hour", 7), p.getInt("morning_minute", 0),
+                    p.getInt("night_hour", 22), p.getInt("night_minute", 0));
+        } else if (p.getBoolean("night_enabled", false)) {
+            scheduleNightOnly(context, p.getInt("night_hour", 22), p.getInt("night_minute", 0));
+        }
     }
 
     private static void scheduleOne(Context context, String action, int requestCode, int hour, int minute) {
