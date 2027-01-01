@@ -6,7 +6,8 @@ public class MainActivity extends Activity {
  @JavascriptInterface public void toggleVision(){runOnUiThread(()->{if(visionOn||FridayVision.active){stopService(new Intent(this,FridayVision.class));visionOn=false;return;} android.media.projection.MediaProjectionManager pm=(android.media.projection.MediaProjectionManager)getSystemService(MEDIA_PROJECTION_SERVICE);visionOn=true;try{startActivityForResult(pm.createScreenCaptureIntent(),73);}catch(Exception e){visionOn=false;reply("Could not request screen capture.");}});}
  static volatile MainActivity current;
  WebView w; TextToSpeech t; String language="en-IN";
- final java.util.ArrayList<org.json.JSONObject> conversationHistory=new java.util.ArrayList<>();\n final Object historyLock=new Object();
+ final java.util.ArrayList<org.json.JSONObject> conversationHistory=new java.util.ArrayList<>();
+ final Object historyLock=new Object();
  public void onCreate(Bundle b){super.onCreate(b);current=this;loadConversationHistory();t=new TextToSpeech(this,s->{});w=new WebView(this);w.getSettings().setJavaScriptEnabled(true);w.getSettings().setDomStorageEnabled(true);w.addJavascriptInterface(this,"Friday");setContentView(w);if(android.provider.Settings.canDrawOverlays(this))startService(new Intent(this,FridayPill.class));if(getIntent().getBooleanExtra("voice",false))new Handler().postDelayed(()->listen(),600);w.loadUrl("file:///android_asset/index.html");}
  void loadConversationHistory(){
   try{String saved=getPreferences(0).getString("conversation_history","[]");org.json.JSONArray arr=new org.json.JSONArray(saved);synchronized(historyLock){conversationHistory.clear();for(int i=0;i<arr.length();i++){Object item=arr.opt(i);if(item instanceof org.json.JSONObject)conversationHistory.add((org.json.JSONObject)item);}}}catch(Exception ignored){synchronized(historyLock){conversationHistory.clear();}}
