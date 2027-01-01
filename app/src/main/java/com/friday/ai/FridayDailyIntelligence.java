@@ -124,7 +124,8 @@ public final class FridayDailyIntelligence {
                 : "Tap to prepare tomorrow's schedule and reminders.";
         Intent open = new Intent(context, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP)
                 .putExtra("daily_prompt", morning ? "Give me today's Telangana, India and world top news, current affairs, and my schedule." :
-                        "Prepare tomorrow's schedule using my saved tasks and preferences. Ask me for missing details.");
+                        "Prepare tomorrow's schedule using my saved tasks and preferences. Ask me for missing details.")
+                .putExtra("open_planner", !morning);
         PendingIntent content = PendingIntent.getActivity(context, morning ? 1101 : 1102, open,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         android.app.Notification.Builder builder = Build.VERSION.SDK_INT >= 26
