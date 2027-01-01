@@ -5,10 +5,11 @@ public class MainActivity extends Activity {
  String pendingContactAction="",pendingContactBody="";
  @JavascriptInterface public void toggleVision(){runOnUiThread(()->{if(visionOn||FridayVision.active){stopService(new Intent(this,FridayVision.class));visionOn=false;return;} android.media.projection.MediaProjectionManager pm=(android.media.projection.MediaProjectionManager)getSystemService(MEDIA_PROJECTION_SERVICE);visionOn=true;try{startActivityForResult(pm.createScreenCaptureIntent(),73);}catch(Exception e){visionOn=false;reply("Could not request screen capture.");}});}
  static volatile MainActivity current;
+ static volatile String selectedVoiceName="";
  WebView w; TextToSpeech t; String language="en-IN";
  final java.util.ArrayList<org.json.JSONObject> conversationHistory=new java.util.ArrayList<>();
  final Object historyLock=new Object();
- public void onCreate(Bundle b){super.onCreate(b);current=this;FridayDailyIntelligence.scheduleNightOnly(this,22,0);if(android.os.Build.VERSION.SDK_INT>=33&&checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=android.content.pm.PackageManager.PERMISSION_GRANTED)requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS},43);loadConversationHistory();t=new TextToSpeech(this,s->{if(s==TextToSpeech.SUCCESS){try{int a=t.setLanguage(Locale.forLanguageTag(language));if(a==TextToSpeech.LANG_MISSING_DATA||a==TextToSpeech.LANG_NOT_SUPPORTED)t.setLanguage(Locale.forLanguageTag("en-IN"));t.setPitch(getVoicePitch());t.setSpeechRate(getVoiceSpeed());}catch(Exception ignored){}}});w=new WebView(this);w.getSettings().setJavaScriptEnabled(true);w.getSettings().setDomStorageEnabled(true);w.addJavascriptInterface(this,"Friday");setContentView(w);if(android.provider.Settings.canDrawOverlays(this))startService(new Intent(this,FridayPill.class));if(getIntent().getBooleanExtra("voice",false))new Handler().postDelayed(()->listen(),600);w.loadUrl("file:///android_asset/index.html");if(getIntent().getBooleanExtra("open_planner",false))w.postDelayed(()->w.evaluateJavascript("openPlanner()",null),1200);}
+ public void onCreate(Bundle b){super.onCreate(b);current=this;selectedVoiceName=getPreferences(0).getString("voice_name","");FridayDailyIntelligence.scheduleNightOnly(this,22,0);if(android.os.Build.VERSION.SDK_INT>=33&&checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=android.content.pm.PackageManager.PERMISSION_GRANTED)requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS},43);loadConversationHistory();t=new TextToSpeech(this,s->{if(s==TextToSpeech.SUCCESS){try{int a=t.setLanguage(Locale.forLanguageTag(language));if(a==TextToSpeech.LANG_MISSING_DATA||a==TextToSpeech.LANG_NOT_SUPPORTED)t.setLanguage(Locale.forLanguageTag("en-IN"));t.setPitch(getVoicePitch());t.setSpeechRate(getVoiceSpeed());applySelectedVoice(t);}catch(Exception ignored){}}});w=new WebView(this);w.getSettings().setJavaScriptEnabled(true);w.getSettings().setDomStorageEnabled(true);w.addJavascriptInterface(this,"Friday");setContentView(w);if(android.provider.Settings.canDrawOverlays(this))startService(new Intent(this,FridayPill.class));if(getIntent().getBooleanExtra("voice",false))new Handler().postDelayed(()->listen(),600);w.loadUrl("file:///android_asset/index.html");if(getIntent().getBooleanExtra("open_planner",false))w.postDelayed(()->w.evaluateJavascript("openPlanner()",null),1200);}
  void loadConversationHistory(){
   try{String saved=getPreferences(0).getString("conversation_history","[]");org.json.JSONArray arr=new org.json.JSONArray(saved);synchronized(historyLock){conversationHistory.clear();for(int i=0;i<arr.length();i++){Object item=arr.opt(i);if(item instanceof org.json.JSONObject)conversationHistory.add((org.json.JSONObject)item);}}}catch(Exception ignored){synchronized(historyLock){conversationHistory.clear();}}
  }
@@ -24,6 +25,41 @@ public class MainActivity extends Activity {
  @JavascriptInterface public String getSavedTasks(){return FridayDailyIntelligence.getTasks(this);}
  @JavascriptInterface public void saveTasks(String json){try{org.json.JSONArray a=new org.json.JSONArray(json);if(a.length()>100){reply("Please keep the schedule to 100 tasks or fewer.");return;}FridayDailyIntelligence.saveTasks(this,a.toString());reply(a.length()+" task(s) saved. Reminders are scheduled for tomorrow.");}catch(Exception e){reply("Could not save the schedule. Please check the task details.");}}
  @JavascriptInterface public void openUrl(String value){try{android.net.Uri uri=android.net.Uri.parse(value);String scheme=uri.getScheme();if(uri.getHost()!=null&&("https".equalsIgnoreCase(scheme)||"http".equalsIgnoreCase(scheme)))startActivity(new Intent(Intent.ACTION_VIEW,uri));else reply("Invalid article link.");}catch(Exception e){reply("Could not open the article link.");}}
+ @JavascriptInterface public String getAvailableVoices(){
+  org.json.JSONArray out=new org.json.JSONArray();
+  try{
+   if(t==null||t.getVoices()==null)return out.toString();
+   java.util.ArrayList<android.speech.tts.Voice> list=new java.util.ArrayList<>(t.getVoices());
+   java.util.Collections.sort(list,(a,b)->{
+    boolean at="te".equalsIgnoreCase(a.getLocale().getLanguage()),bt="te".equalsIgnoreCase(b.getLocale().getLanguage());
+    if(at!=bt)return at?-1:1;
+    boolean ae="en".equalsIgnoreCase(a.getLocale().getLanguage()),be="en".equalsIgnoreCase(b.getLocale().getLanguage());
+    if(ae!=be)return ae?-1:1;
+    return a.getName().compareToIgnoreCase(b.getName());
+   });
+   int count=0;
+   for(android.speech.tts.Voice v:list){
+    String lang=v.getLocale().getLanguage();
+    if(!"te".equalsIgnoreCase(lang)&&!"en".equalsIgnoreCase(lang)&&!"hi".equalsIgnoreCase(lang))continue;
+    if(v.isNetworkConnectionRequired())continue;
+    out.put(new org.json.JSONObject().put("id",v.getName()).put("name",v.getName()).put("locale",v.getLocale().toLanguageTag()));
+    if(++count>=10)break;
+   }
+  }catch(Exception ignored){}
+  return out.toString();
+ }
+ @JavascriptInterface public String getSelectedVoice(){return selectedVoiceName==null?"":selectedVoiceName;}
+ @JavascriptInterface public void setVoiceChoice(String name){
+  if(name==null)return;
+  selectedVoiceName=name;
+  getPreferences(0).edit().putString("voice_name",name).apply();
+  applySelectedVoice(t);
+  FridayVoice.applyVoiceSettings();
+ }
+ void applySelectedVoice(TextToSpeech engine){
+  if(engine==null||selectedVoiceName==null||selectedVoiceName.isEmpty())return;
+  try{for(android.speech.tts.Voice v:engine.getVoices())if(selectedVoiceName.equals(v.getName())){engine.setVoice(v);break;}}catch(Exception ignored){}
+ }
  @JavascriptInterface public float getVoiceSpeed(){return getPreferences(0).getFloat("voice_speed",0.94f);}
  @JavascriptInterface public float getVoicePitch(){return getPreferences(0).getFloat("voice_pitch",1.08f);}
  @JavascriptInterface public void setVoiceSpeed(float value){float x=Math.max(0.5f,Math.min(2.0f,value));getPreferences(0).edit().putFloat("voice_speed",x).apply();if(t!=null)t.setSpeechRate(x);FridayVoice.applyVoiceSettings();}
