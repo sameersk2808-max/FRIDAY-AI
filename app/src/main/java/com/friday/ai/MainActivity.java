@@ -205,6 +205,11 @@ String memoryCommand=s.trim();String memoryQuery=memoryCommand.toLowerCase(Local
  }
 
 
+ boolean appInstalled(String pkg){try{getPackageManager().getPackageInfo(pkg,0);return true;}catch(Exception e){return false;}}
+ boolean canResolveShare(String pkg){Intent i=new Intent(Intent.ACTION_SEND).setType("image/*").setPackage(pkg);return i.resolveActivity(getPackageManager())!=null;}
+ boolean canResolveStory(){Intent i=new Intent("com.instagram.share.ADD_TO_STORY").setType("image/*").setPackage("com.instagram.android");return i.resolveActivity(getPackageManager())!=null;}
+ boolean notificationAccessEnabled(){try{String enabled=android.provider.Settings.Secure.getString(getContentResolver(),"enabled_notification_listeners");return enabled!=null&&enabled.contains(getPackageName());}catch(Exception e){return false;}}
+ boolean hasPhotoAccess(){if(android.os.Build.VERSION.SDK_INT>=34)return checkSelfPermission(android.Manifest.permission.READ_MEDIA_IMAGES)==android.content.pm.PackageManager.PERMISSION_GRANTED||checkSelfPermission("android.permission.READ_MEDIA_VISUAL_USER_SELECTED")==android.content.pm.PackageManager.PERMISSION_GRANTED;if(android.os.Build.VERSION.SDK_INT>=33)return checkSelfPermission(android.Manifest.permission.READ_MEDIA_IMAGES)==android.content.pm.PackageManager.PERMISSION_GRANTED;return checkSelfPermission(android.Manifest.permission.READ_EXTERNAL_STORAGE)==android.content.pm.PackageManager.PERMISSION_GRANTED;}
  void shareLatestPhoto(String target){
   boolean imageAccess=true;
   if(android.os.Build.VERSION.SDK_INT>=34){
@@ -289,6 +294,18 @@ String memoryCommand=s.trim();String memoryQuery=memoryCommand.toLowerCase(Local
 
  boolean routeLocalVoice(String q){
  String command=q.toLowerCase(Locale.ROOT).trim();
+ if(command.matches("^(friday )?(run )?(android )?(compatibility )?(check|diagnostics)$|^check friday features$")){
+  StringBuilder report=new StringBuilder("FRIDAY compatibility check\\n");
+  report.append("Android ").append(android.os.Build.VERSION.RELEASE).append(" (API ").append(android.os.Build.VERSION.SDK_INT).append(")\\n");
+  report.append("WhatsApp: ").append(appInstalled("com.whatsapp")?"installed":"not installed").append("; share target ").append(canResolveShare("com.whatsapp")?"available":"not detected").append("\\n");
+  report.append("Instagram: ").append(appInstalled("com.instagram.android")?"installed":"not installed").append("; Story target ").append(canResolveStory()?"available":"not detected").append("\\n");
+  report.append("Notification Access: ").append(notificationAccessEnabled()?"enabled":"not enabled").append("\\n");
+  boolean dialer=false;if(android.os.Build.VERSION.SDK_INT>=29){android.app.role.RoleManager rm=(android.app.role.RoleManager)getSystemService(ROLE_SERVICE);dialer=rm!=null&&rm.isRoleHeld(android.app.role.RoleManager.ROLE_DIALER);}
+  report.append("Default dialer role: ").append(dialer?"held":"not held").append("\\n");
+  report.append("Photo permission: ").append(hasPhotoAccess()?"available":"not granted").append("\\n");
+  report.append("Note: this checks Android configuration only; it does not publish a Story, send a reply, or answer a live call.");
+  new AlertDialog.Builder(this).setTitle("FRIDAY diagnostics").setMessage(report.toString()).setPositiveButton("OK",null).show();return true;
+ }
  if(command.matches("^(share|send) (the )?(latest|newest|last) photo to (whatsapp status|whatsapp)$")){shareLatestPhoto("whatsapp");return true;}
  if(command.matches("^(share|send) (the )?(latest|newest|last) photo to (instagram story|instagram)$")){shareLatestPhoto("instagram");return true;}
  if(command.matches("^(enable|setup|set up) (incoming )?call answering$|^set friday as default dialer$")){requestDialerRole();return true;}
