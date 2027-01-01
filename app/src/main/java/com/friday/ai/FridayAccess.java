@@ -336,6 +336,20 @@ private void collectCandidates(AccessibilityNodeInfo root,String app,java.util.L
  private boolean insideClass(AccessibilityNodeInfo n,String cls){for(AccessibilityNodeInfo p=n;p!=null;p=p.getParent())if(String.valueOf(p.getClassName()).endsWith(cls))return true;return false;}
  private void collect(AccessibilityNodeInfo n,java.util.List<AccessibilityNodeInfo> out,int depth){if(n==null||depth>30||out.size()>1200)return;out.add(n);for(int i=0;i<n.getChildCount();i++)collect(n.getChild(i),out,depth+1);}
 
+ public static volatile boolean dictationMode=false;
+ public static boolean insertText(android.content.Context context,String text,java.util.function.Consumer<String> reply){
+  if(text==null||text.isEmpty()){reply.accept("There is no text to enter.");return false;}
+  FridayAccess service=active;if(service==null){reply.accept("Enable FRIDAY Accessibility before typing.");return false;}
+  AccessibilityNodeInfo root=service.getRootInActiveWindow();if(root==null){reply.accept("No active app text field found.");return false;}
+  AccessibilityNodeInfo field=root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
+  if(field==null||!field.isEditable()||!field.isVisibleToUser()||!field.isEnabled()){reply.accept("Focus a text field first.");return false;}
+  if(field.isPassword()){reply.accept("For privacy, FRIDAY will not type into password fields.");return false;}
+  android.os.Bundle args=new android.os.Bundle();args.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,text);
+  boolean ok=field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT,args);
+  if(!ok){android.content.ClipboardManager clipboard=(android.content.ClipboardManager)context.getSystemService(android.content.Context.CLIPBOARD_SERVICE);clipboard.setPrimaryClip(android.content.ClipData.newPlainText("FRIDAY text",text));ok=field.performAction(AccessibilityNodeInfo.ACTION_PASTE);}
+  if(ok){reply.accept("Text entered.");return true;}
+  reply.accept("This app does not allow FRIDAY to insert text here.");return false;
+ }
  public void onServiceConnected(){super.onServiceConnected();android.accessibilityservice.AccessibilityServiceInfo info=getServiceInfo();info.flags|=android.accessibilityservice.AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS;setServiceInfo(info);active=this;} public void onAccessibilityEvent(AccessibilityEvent e){} public void onInterrupt(){generation++;handler.removeCallbacksAndMessages(null);} public void onDestroy(){generation++;handler.removeCallbacksAndMessages(null);if(active==this)active=null;super.onDestroy();}
  public boolean control(String q){if(q.matches("open notifications|show notifications"))return performGlobalAction(GLOBAL_ACTION_NOTIFICATIONS);if(q.matches("open quick settings|show quick settings"))return performGlobalAction(GLOBAL_ACTION_QUICK_SETTINGS);if(q.matches("open recent apps|show recent apps"))return performGlobalAction(GLOBAL_ACTION_RECENTS);if(q.equals("back")||q.equals("go back"))return performGlobalAction(GLOBAL_ACTION_BACK);if(q.equals("home")||q.equals("go home"))return performGlobalAction(GLOBAL_ACTION_HOME);int a=q.equals("scroll down")?AccessibilityNodeInfo.ACTION_SCROLL_FORWARD:q.equals("scroll up")?AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD:0;return a!=0&&scroll(getRootInActiveWindow(),a,0);}
  private boolean scroll(AccessibilityNodeInfo n,int a,int d){if(n==null||d>30)return false;if(n.isScrollable()&&n.performAction(a))return true;for(int i=0;i<n.getChildCount();i++)if(scroll(n.getChild(i),a,d+1))return true;return false;}
