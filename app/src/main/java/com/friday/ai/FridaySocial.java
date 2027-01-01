@@ -1,0 +1,61 @@
+package com.friday.ai;
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.Intent;
+import android.media.AudioManager;
+import android.view.KeyEvent;
+import java.util.Locale;
+import java.util.function.Consumer;
+
+public final class FridaySocial {
+ private FridaySocial(){}
+ public static boolean route(MainActivity activity,String raw,Consumer<String> reply){
+  if(raw==null)return false;
+  String q=raw.trim();
+  String lower=q.toLowerCase(Locale.ROOT).replaceAll("\\s+"," ");
+  java.util.regex.Matcher m;
+  m=java.util.regex.Pattern.compile("(?i)^(?:search instagram for|instagram search for|find on instagram) (.+)$").matcher(q);
+  if(m.matches()){openInstagramSearch(activity,m.group(1).trim(),reply);return true;}
+  m=java.util.regex.Pattern.compile("(?i)^(?:open instagram profile|open profile on instagram) @?([a-z0-9._]{1,30})$").matcher(q);
+  if(m.matches()){openUrl(activity,"https://www.instagram.com/"+m.group(1)+"/","com.instagram.android",reply,"Instagram profile opened. Review it in Instagram.");return true;}
+  if(lower.matches("^(open|launch|start) instagram$")){launch(activity,"com.instagram.android","Instagram",reply);return true;}
+  if(lower.matches("^(open|launch|start) youtube$")){launch(activity,"com.google.android.youtube","YouTube",reply);return true;}
+  if(lower.matches("^(next reel|next instagram reel|scroll to next reel)$")){gesture("com.instagram.android","next",reply,"Moving to the next Reel.","Could not control the current Instagram screen. Keep a Reel open and enable FRIDAY Accessibility.");return true;}
+  if(lower.matches("^(previous reel|previous instagram reel|go to previous reel)$")){gesture("com.instagram.android","previous",reply,"Moving to the previous Reel.","Could not control the current Instagram screen. Keep a Reel open and enable FRIDAY Accessibility.");return true;}
+  if(lower.matches("^(like this (reel|post)|like current instagram (reel|post))$")){confirmAction(activity,"Like this Instagram item?","like","com.instagram.android",reply);return true;}
+  if(lower.matches("^(save this (reel|post)|save current instagram (reel|post))$")){confirmAction(activity,"Save this Instagram item?","save","com.instagram.android",reply);return true;}
+  if(lower.matches("^(open comments|show comments)$")){clickAction("com.instagram.android","comment",reply,"Opening comments.","Could not identify a unique Comments control on the current Instagram screen.");return true;}
+  if(lower.matches("^(pause|pause the) (youtube )?(video|playback)$")){media(activity,KeyEvent.KEYCODE_MEDIA_PAUSE,reply,"Pause requested.","Could not send the pause command.");return true;}
+  if(lower.matches("^(resume|play|resume the|play the) (youtube )?(video|playback)$")){media(activity,KeyEvent.KEYCODE_MEDIA_PLAY,reply,"Play requested.","Could not send the play command.");return true;}
+  if(lower.matches("^(next|skip) (youtube )?(video|track)$")){media(activity,KeyEvent.KEYCODE_MEDIA_NEXT,reply,"Next media requested.","Could not send the next command.");return true;}
+  if(lower.matches("^(previous|back to previous) (youtube )?(video|track)$")){media(activity,KeyEvent.KEYCODE_MEDIA_PREVIOUS,reply,"Previous media requested.","Could not send the previous command.");return true;}
+  if(lower.matches("^(like this youtube video|like current youtube video)$")){confirmAction(activity,"Like this YouTube video?","like","com.google.android.youtube",reply);return true;}
+  if(lower.matches("^(save this youtube video|save current youtube video)$")){confirmAction(activity,"Save this YouTube video?","save","com.google.android.youtube",reply);return true;}
+  m=java.util.regex.Pattern.compile("(?i)^(?:write|create|generate) (?:an? )?(instagram )?(caption|hashtags) (?:for )?(.+)$").matcher(q);
+  if(m.matches()){activity.askAI("Prepare an Instagram "+m.group(2).toLowerCase(Locale.ROOT)+" for: "+m.group(3)+". Give me a concise draft only; do not publish anything.");return true;}
+  if(lower.matches("^(create|start) instagram post$")){launch(activity,"com.instagram.android","Instagram",reply);reply.accept("Choose the media in Instagram. Review everything before publishing.");return true;}
+  return false;
+ }
+ private static void openInstagramSearch(MainActivity a,String term,Consumer<String> reply){
+  String url="https://www.instagram.com/explore/search/keyword/?q="+android.net.Uri.encode(term);
+  openUrl(a,url,"com.instagram.android",reply,"Instagram search opened for "+term+". Results may vary by app version; review them manually.");
+ }
+ private static void openUrl(MainActivity a,String url,String pkg,Consumer<String> reply,String success){
+  try{Intent i=new Intent(Intent.ACTION_VIEW,android.net.Uri.parse(url)).setPackage(pkg);if(i.resolveActivity(a.getPackageManager())==null)i=new Intent(Intent.ACTION_VIEW,android.net.Uri.parse(url));a.startActivity(i);reply.accept(success);}catch(Exception e){reply.accept("Could not open that Instagram destination. Check whether Instagram is installed.");}
+ }
+ private static void launch(MainActivity a,String pkg,String name,Consumer<String> reply){
+  try{Intent i=a.getPackageManager().getLaunchIntentForPackage(pkg);if(i==null){reply.accept(name+" app not found.");return;}a.startActivity(i);reply.accept("Opening "+name+".");}catch(Exception e){reply.accept("Could not open "+name+".");}
+ }
+ private static void gesture(String pkg,String direction,Consumer<String> reply,String ok,String fail){
+  FridayAccess s=FridayAccess.active;boolean done=s!=null&&s.socialGesture(pkg,direction);reply.accept(done?ok:fail);
+ }
+ private static void clickAction(String pkg,String action,Consumer<String> reply,String ok,String fail){
+  FridayAccess s=FridayAccess.active;boolean done=s!=null&&s.socialClick(pkg,action);reply.accept(done?ok:fail);
+ }
+ private static void confirmAction(Activity a,String title,String action,String pkg,Consumer<String> reply){
+  new AlertDialog.Builder(a).setTitle("FRIDAY confirmation").setMessage(title).setNegativeButton("Cancel",(d,w)->reply.accept("Cancelled. No action taken.")).setPositiveButton("Confirm",(d,w)->clickAction(pkg,action,reply,"Action completed.","Could not identify a unique matching control. No action was taken.")).show();
+ }
+ private static void media(MainActivity a,int key,Consumer<String> reply,String ok,String fail){
+  try{AudioManager am=(AudioManager)a.getSystemService(Activity.AUDIO_SERVICE);long now=android.os.SystemClock.uptimeMillis();KeyEvent down=new KeyEvent(now,now,KeyEvent.ACTION_DOWN,key,0);KeyEvent up=new KeyEvent(now,now,KeyEvent.ACTION_UP,key,0);boolean accepted=am!=null&&am.dispatchMediaKeyEvent(down)&&am.dispatchMediaKeyEvent(up);reply.accept(accepted?ok:fail);}catch(Exception e){reply.accept(fail);}
+ }
+}
