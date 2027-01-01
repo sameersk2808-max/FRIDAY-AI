@@ -99,6 +99,21 @@ final class FridayMemory {
         return true;
     }
 
+    static synchronized boolean deleteMatching(Context context, String query) {
+        if (query == null || query.trim().isEmpty()) return false;
+        JSONArray facts = read(context);
+        String q = query.trim().toLowerCase(java.util.Locale.ROOT);
+        int match = -1;
+        for (int i = 0; i < facts.length(); i++) {
+            String lower = facts.optString(i).toLowerCase(java.util.Locale.ROOT);
+            if (lower.equals(q) || lower.contains(q) || q.contains(lower)) {
+                if (match != -1) return false;
+                match = i;
+            }
+        }
+        return match >= 0 && delete(context, match);
+    }
+
     static synchronized String context(Context context) {
         JSONArray facts = read(context);
         if (facts.length() == 0) return "No saved long-term memories yet.";
