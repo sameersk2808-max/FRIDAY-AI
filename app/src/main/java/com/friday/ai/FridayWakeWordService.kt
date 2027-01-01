@@ -27,7 +27,7 @@ class FridayWakeWordService : Service() {
         const val ACTION_START = "com.friday.ai.action.START_WAKE_WORD"
         const val ACTION_STOP = "com.friday.ai.action.STOP_WAKE_WORD"
         const val ACTION_HANDOFF = "com.friday.ai.action.HANDOFF_WAKE_WORD"
-        @Volatile var active = false
+        @JvmField @Volatile var active = false
         private const val CHANNEL_ID = "friday_wake_word"
         private const val NOTIFICATION_ID = 81
         private const val SAMPLE_RATE = 16000
