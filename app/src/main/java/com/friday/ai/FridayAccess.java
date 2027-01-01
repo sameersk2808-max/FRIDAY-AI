@@ -353,6 +353,40 @@ private void collectCandidates(AccessibilityNodeInfo root,String app,java.util.L
   reply.accept("This app does not allow FRIDAY to insert text here.");return false;
  }
  public void onServiceConnected(){super.onServiceConnected();android.accessibilityservice.AccessibilityServiceInfo info=getServiceInfo();info.flags|=android.accessibilityservice.AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS;setServiceInfo(info);active=this;} public void onAccessibilityEvent(AccessibilityEvent e){} public void onInterrupt(){generation++;handler.removeCallbacksAndMessages(null);} public void onDestroy(){generation++;handler.removeCallbacksAndMessages(null);if(active==this)active=null;super.onDestroy();}
+
+ public boolean socialGesture(String expectedPackage,String direction){
+  AccessibilityNodeInfo root=getRootInActiveWindow();
+  if(root==null||root.getPackageName()==null||!expectedPackage.contentEquals(root.getPackageName()))return false;
+  android.util.DisplayMetrics dm=getResources().getDisplayMetrics();
+  float x=dm.widthPixels*0.5f;
+  boolean next="next".equals(direction);
+  float y1=dm.heightPixels*(next?0.80f:0.28f),y2=dm.heightPixels*(next?0.25f:0.78f);
+  android.graphics.Path path=new android.graphics.Path();path.moveTo(x,y1);path.lineTo(x,y2);
+  return dispatchGesture(new android.accessibilityservice.GestureDescription.Builder().addStroke(new android.accessibilityservice.GestureDescription.StrokeDescription(path,0,360)).build(),null,null);
+ }
+ public boolean socialClick(String expectedPackage,String action){
+  AccessibilityNodeInfo root=getRootInActiveWindow();
+  if(root==null||root.getPackageName()==null||!expectedPackage.contentEquals(root.getPackageName()))return false;
+  java.util.ArrayList<AccessibilityNodeInfo> nodes=new java.util.ArrayList<>();collect(root,nodes,0);
+  java.util.ArrayList<AccessibilityNodeInfo> matches=new java.util.ArrayList<>();
+  for(AccessibilityNodeInfo n:nodes){
+   if(!n.isVisibleToUser()||!n.isEnabled())continue;
+   String label=normalized(n.getContentDescription());
+   if(label.isEmpty())label=normalized(n.getText());
+   boolean match=false;
+   if("like".equals(action))match=label.equals("like")||label.equals("like this post")||label.equals("like this video");
+   else if("save".equals(action))match=label.equals("save")||label.equals("save this post")||label.equals("save video")||label.equals("add to saved");
+   else if("comment".equals(action))match=label.equals("comment")||label.equals("view comments")||label.equals("view all comments");
+   else if("pause".equals(action))match=label.equals("pause")||label.equals("pause video");
+   else if("play".equals(action))match=label.equals("play")||label.equals("play video");
+   if(!match)continue;
+   AccessibilityNodeInfo target=n;
+   for(int depth=0;depth<4&&target!=null&&!target.isClickable();depth++)target=target.getParent();
+   if(target!=null&&target.isClickable()&&target.isVisibleToUser()&&!matches.contains(target))matches.add(target);
+  }
+  if(matches.size()!=1)return false;
+  return matches.get(0).performAction(AccessibilityNodeInfo.ACTION_CLICK);
+ }
  public boolean control(String q){
   String v=q==null?"":q.toLowerCase(java.util.Locale.ROOT).trim().replaceAll("\\s+"," ");
   if(v.matches("open notifications|show notifications|notifications"))return performGlobalAction(GLOBAL_ACTION_NOTIFICATIONS);
