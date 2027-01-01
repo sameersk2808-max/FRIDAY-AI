@@ -250,33 +250,64 @@ String memoryCommand=s.trim();String memoryQuery=memoryCommand.toLowerCase(Local
   if(m.matches("(?s).*\\b(are you|how are you|how r u)\\b.*"))return "I’m doing well, thanks for asking. How are you?";
   return "Thanks for your message. I’ll get back to you soon.";
  }
+ String generateAiSmartReply(String title,String body){
+  String safeTitle=title==null?"":title;
+  String safeBody=body==null?"":body;
+  String prompt="You are FRIDAY, a careful personal assistant. Draft ONE concise, natural reply to the incoming message below. "+
+   "Use the message context, not generic templates. Do not invent facts, feelings, availability, promises, dates, locations, or actions for the user. "+
+   "If the message asks a question that the user's answer is unknown, write a polite neutral reply asking for a moment or saying they will confirm. "+
+   "Do not claim the user has done something. Do not include analysis, labels, quotation marks, or multiple options. "+
+   "Match the language of the incoming message (English, Telugu, Hindi, or mixed language). Keep it short and suitable for a chat. "+
+   "\\nSender: "+safeTitle+"\\nIncoming message: "+safeBody+"\\nReply draft:";
+  String geminiKey=getPreferences(0).getString("gemini_key","");
+  String routerKey=getPreferences(0).getString("openrouter_key","");
+  String answer=null;
+  if(!geminiKey.isEmpty()){try{answer=requestGemini(prompt,geminiKey);}catch(Exception ignored){}}
+  if(isProviderFailure(answer)){
+   String account=getPreferences(0).getString("cloudflare_account_id","");
+   String token=getPreferences(0).getString("cloudflare_token","");
+   if(!account.isEmpty()&&!token.isEmpty()){try{answer=requestCloudflare(prompt,account,token);}catch(Exception ignored){}}
+  }
+  if(isProviderFailure(answer)&&!routerKey.isEmpty()){try{answer=requestOpenRouter(prompt,routerKey);}catch(Exception ignored){}}
+  if(isProviderFailure(answer))return buildSmartReply(safeBody);
+  answer=answer.trim().replaceAll("^(?i)(reply|draft)\\s*:\\s*","");
+  answer=answer.replaceAll("^[\\\\\"'“”]+|[\\\\\"'“”]+$","");
+  if(answer.length()>600)answer=answer.substring(0,600).trim();
+  return answer.isEmpty()?buildSmartReply(safeBody):answer;
+ }
  void handleNotificationReplyIntent(Intent intent){
   if(intent==null)return;String key=intent.getStringExtra("notification_reply_key");if(key==null||key.isEmpty())return;
   String title=intent.getStringExtra("notification_reply_title");String body=intent.getStringExtra("notification_reply_text");
   intent.removeExtra("notification_reply_key");
-  runOnUiThread(()->{
-   String suggested=buildSmartReply(body==null?"":body);
-   android.widget.EditText draft=new android.widget.EditText(this);
-   draft.setText(suggested);draft.setMinLines(2);draft.setMaxLines(5);
-   draft.setSelection(draft.getText().length());
-   android.widget.LinearLayout panel=new android.widget.LinearLayout(this);
-   panel.setOrientation(android.widget.LinearLayout.VERTICAL);panel.setPadding(32,8,32,0);
-   android.widget.TextView context=new android.widget.TextView(this);
-   context.setText("Message: "+(title==null?"":title)+"\\n"+(body==null?"":body)+"\\n\\nReview or edit the suggested reply:");
-   panel.addView(context);panel.addView(draft);
-   new AlertDialog.Builder(this).setTitle("FRIDAY Smart Reply").setView(panel)
-    .setNegativeButton("Cancel",(d,b)->reply("No reply sent."))
-    .setPositiveButton("Review and send",(d,b)->{
-      String message=draft.getText().toString().trim();
-      if(message.isEmpty()){reply("Empty reply. Nothing was sent.");return;}
-      new AlertDialog.Builder(this).setTitle("Confirm sending reply")
-       .setMessage("Send this exact reply?\\n\\n"+message)
-       .setNegativeButton("Edit",(dd,ww)->handleNotificationReplyIntent(new Intent().putExtra("notification_reply_key",key).putExtra("notification_reply_title",title).putExtra("notification_reply_text",body)))
-       .setPositiveButton("Send",(dd,ww)->{boolean sent=FridayNotificationListener.sendConfirmedReply(key,message);reply(sent?"Confirmed reply sent.":"This notification no longer supports direct reply. Open the app to reply manually.");})
-       .show();
-    }).show();
+  reply("Preparing an AI reply suggestion…");
+  aiExecutor.execute(()->{
+   String suggested=generateAiSmartReply(title,body);
+   runOnUiThread(()->showNotificationReplyDialog(key,title,body,suggested));
   });
  }
+ void showNotificationReplyDialog(String key,String title,String body,String suggested){
+  if(isFinishing()||isDestroyed())return;
+  android.widget.EditText draft=new android.widget.EditText(this);
+  draft.setText(suggested);draft.setMinLines(2);draft.setMaxLines(5);
+  draft.setSelection(draft.getText().length());
+  android.widget.LinearLayout panel=new android.widget.LinearLayout(this);
+  panel.setOrientation(android.widget.LinearLayout.VERTICAL);panel.setPadding(32,8,32,0);
+  android.widget.TextView context=new android.widget.TextView(this);
+  context.setText("Message: "+(title==null?"":title)+"\\n"+(body==null?"":body)+"\\n\\nAI-suggested reply (edit if needed):");
+  panel.addView(context);panel.addView(draft);
+  new AlertDialog.Builder(this).setTitle("FRIDAY AI Smart Reply").setView(panel)
+   .setNegativeButton("Cancel",(d,b)->reply("No reply sent."))
+   .setPositiveButton("Review and send",(d,b)->{
+    String message=draft.getText().toString().trim();
+    if(message.isEmpty()){reply("Empty reply. Nothing was sent.");return;}
+    new AlertDialog.Builder(this).setTitle("Confirm sending reply")
+     .setMessage("Send this exact reply?\\n\\n"+message)
+     .setNegativeButton("Edit",(dd,ww)->showNotificationReplyDialog(key,title,body,message))
+     .setPositiveButton("Send",(dd,ww)->{boolean sent=FridayNotificationListener.sendConfirmedReply(key,message);reply(sent?"Confirmed reply sent.":"This notification no longer supports direct reply. Open the app to reply manually.");})
+     .show();
+   }).show();
+ }
+
  boolean socialCommand(String original){
   java.util.regex.Matcher m=java.util.regex.Pattern.compile("(?i)^call(?:\\s+to)?\\s+(.+?)\\s+on\\s+whatsapp$").matcher(original.trim());
   if(m.matches()){openContactOrNumber("WhatsApp call",m.group(1),"");return true;}
