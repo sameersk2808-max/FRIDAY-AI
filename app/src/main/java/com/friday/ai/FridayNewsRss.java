@@ -45,7 +45,7 @@ public final class FridayNewsRss {
         if (items.isEmpty()) { out.append(empty).append('\n'); return; }
         for (int i = 0; i < items.size(); i++) {
             NewsItem item = items.get(i);
-            String normalized = item.title.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", " ").trim();
+            String normalized = item.title.replaceAll("\\s+—\\s+.*$", "").toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", " ").trim();
             if (!allSeen.add(normalized)) continue;
             out.append(i + 1).append(". ").append(item.title).append('\n');
             if (item.url.startsWith("https://") || item.url.startsWith("http://"))
