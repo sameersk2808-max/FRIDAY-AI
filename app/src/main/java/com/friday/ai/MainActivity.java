@@ -156,11 +156,21 @@ String memoryCommand=s.trim();String memoryQuery=memoryCommand.toLowerCase(Local
  boolean routeMultiStep(String command){
  if(command==null)return false;
  String v=command.trim().replaceAll("[,;]+"," ").replaceAll("\\s+"," ");
- java.util.regex.Matcher settings=java.util.regex.Pattern.compile("(?i)^(?:open\\s+)?settings(?:\\s+app)?\\s+(?:and\\s+)?(?:go\\s+to|open|show)\\s+(wifi|wi-fi|wireless|bluetooth|display|sound)(?:\\s+settings)?$").matcher(v);
+ java.util.regex.Matcher settings=java.util.regex.Pattern.compile("(?i)^(?:open\\s+)?settings(?:\\s+app)?\\s+(?:and\\s+)?(?:go\\s+to|open|show|search(?:\\s+for)?)\\s+(.+)$").matcher(v);
  if(settings.matches()){
-  String target=settings.group(1).toLowerCase(Locale.ROOT);
-  String action=target.startsWith("wi")?android.provider.Settings.ACTION_WIFI_SETTINGS:target.equals("bluetooth")?android.provider.Settings.ACTION_BLUETOOTH_SETTINGS:target.equals("display")?android.provider.Settings.ACTION_DISPLAY_SETTINGS:android.provider.Settings.ACTION_SOUND_SETTINGS;
-  try{startActivity(new Intent(action));reply("Opened "+target+" settings. Android requires you to confirm any system toggle.");}catch(Exception e){reply("Could not open "+target+" settings on this device.");}
+  String target=settings.group(1).toLowerCase(Locale.ROOT).replaceAll("\\s+settings$","").trim();
+  String action=null;
+  if(target.matches("wi.?fi|wireless|internet|network"))action=android.provider.Settings.ACTION_WIFI_SETTINGS;
+  else if(target.contains("bluetooth"))action=android.provider.Settings.ACTION_BLUETOOTH_SETTINGS;
+  else if(target.contains("display")||target.contains("brightness"))action=android.provider.Settings.ACTION_DISPLAY_SETTINGS;
+  else if(target.contains("sound")||target.contains("volume"))action=android.provider.Settings.ACTION_SOUND_SETTINGS;
+  else if(target.contains("battery"))action=android.provider.Settings.ACTION_BATTERY_SAVER_SETTINGS;
+  else if(target.contains("location"))action=android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS;
+  else if(target.contains("notification"))action=android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS;
+  else if(target.equals("apps")||target.equals("applications"))action=android.provider.Settings.ACTION_APPLICATION_SETTINGS;
+  else if(target.contains("security")||target.contains("privacy"))action=android.provider.Settings.ACTION_SECURITY_SETTINGS;
+  if(action==null){reply("I don't have a direct shortcut for "+target+" settings yet. Opening Settings so you can use its search.");action=android.provider.Settings.ACTION_SETTINGS;}
+  try{startActivity(new Intent(action));reply("Opening "+target+" settings.");}catch(Exception e){reply("Could not open "+target+" settings on this device.");}
   return true;
  }
  java.util.regex.Matcher m=java.util.regex.Pattern.compile("(?i)^(?:open\\s+)?(youtube|chrome|google|spotify|play\\s*store|maps)\\s+(?:and\\s+)?(?:search|find)(?:\\s+(?:for|about))?\\s+(.+?)\\s+(?:and\\s+)?(?:open|play)\\s+(?:the\\s+)?(first|1st|second|2nd|third|3rd)\\s+(result|video|link|song|app|place)$").matcher(v);
@@ -218,6 +228,20 @@ String memoryCommand=s.trim();String memoryQuery=memoryCommand.toLowerCase(Local
 
  boolean routeLocalVoice(String q){
  String v=q.toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N} ]"," ").replaceAll("\\s+"," ").trim();
+ if(v.matches("^(turn on|switch on|enable|on) (the )?(flashlight|torch)$|^(flashlight|torch) on$")){
+  if(android.os.Build.VERSION.SDK_INT>=23){
+   try{android.hardware.camera2.CameraManager cm=(android.hardware.camera2.CameraManager)getSystemService(CAMERA_SERVICE);String chosen=null;for(String id:cm.getCameraIdList()){android.hardware.camera2.CameraCharacteristics ch=cm.getCameraCharacteristics(id);Boolean flash=ch.get(android.hardware.camera2.CameraCharacteristics.FLASH_INFO_AVAILABLE);Integer facing=ch.get(android.hardware.camera2.CameraCharacteristics.LENS_FACING);if(Boolean.TRUE.equals(flash)&&facing!=null&&facing==android.hardware.camera2.CameraCharacteristics.LENS_FACING_BACK){chosen=id;break;}}if(chosen==null){reply("Flashlight is not available on this device.");return true;}cm.setTorchMode(chosen,true);getPreferences(0).edit().putString("friday_torch_id",chosen).putBoolean("friday_torch_on",true).apply();reply("Flashlight on.");}catch(SecurityException e){reply("Android denied flashlight permission. Check camera permission for FRIDAY.");}catch(Exception e){reply("Could not turn on flashlight.");}
+  }return true;
+ }
+ if(v.matches("^(turn off|switch off|disable|off) (the )?(flashlight|torch)$|^(flashlight|torch) off$")){
+  try{String id=getPreferences(0).getString("friday_torch_id","");if(!id.isEmpty()){android.hardware.camera2.CameraManager cm=(android.hardware.camera2.CameraManager)getSystemService(CAMERA_SERVICE);cm.setTorchMode(id,false);}getPreferences(0).edit().putBoolean("friday_torch_on",false).apply();reply("Flashlight off.");}catch(Exception e){reply("Could not turn off flashlight.");}return true;
+ }
+ if(v.matches("^(open|launch|start) (the )?(camera|camera app)$")){
+  try{Intent camera=new Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE);if(camera.resolveActivity(getPackageManager())!=null){startActivity(camera);reply("Opening camera.");}else reply("No camera app is available.");}catch(Exception e){reply("Could not open camera.");}return true;
+ }
+ if(v.matches("^(open|show) (the )?(quick settings|quick panel|control center)$")){
+  FridayAccess a=FridayAccess.active;boolean ok=a!=null&&a.control("open quick settings");reply(ok?"Opening Quick Settings.":"Quick Settings action failed. Enable FRIDAY Accessibility and try again.");return true;
+ }
  if(v.matches("^(battery|battery level|battery percentage|what is my battery percentage|what is the battery percentage|what is my battery level|what is the battery level|how much battery is left|how much battery do i have|battery entha|battery enta|battery kitni hai|battery percentage|బ్యాటరీ ఎంత|బ్యాటరీ ఎంత ఉంది|बैटरी कितनी है)$")){
  android.os.BatteryManager bm=(android.os.BatteryManager)getSystemService(BATTERY_SERVICE);
  int level=bm.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY);
@@ -261,7 +285,7 @@ String memoryCommand=s.trim();String memoryQuery=memoryCommand.toLowerCase(Local
  case "spotify":
  i=new Intent("android.media.action.MEDIA_PLAY_FROM_SEARCH").setPackage("com.spotify.music").putExtra(android.app.SearchManager.QUERY,term);break;
  case "playstore":
- i=new Intent(Intent.ACTION_VIEW,android.net.Uri.parse("market://search?q="+encoded+"&c=apps")).setPackage("com.android.vending");break;
+ i=new Intent(Intent.ACTION_VIEW,android.net.Uri.parse("https://play.google.com/store/search?q="+encoded+"&c=apps")).setPackage("com.android.vending");break;
  case "maps":
  i=new Intent(Intent.ACTION_VIEW,android.net.Uri.parse("geo:0,0?q="+encoded));break;
  case "instagram": case "gemini":
@@ -274,8 +298,8 @@ String memoryCommand=s.trim();String memoryQuery=memoryCommand.toLowerCase(Local
  }
  try{startActivity(i);reply("Searching "+app+" for "+term);}catch(Exception primary){
   if(app.equals("playstore")){
-   try{Intent fallback=new Intent(Intent.ACTION_VIEW,android.net.Uri.parse("https://play.google.com/store/search?q="+encoded+"&c=apps"));startActivity(fallback);reply("Opening Play Store search in browser for "+term+".");}
-   catch(Exception secondary){reply("Play Store search could not be opened. Check that Google Play Store is installed and enabled.");}
+   try{Intent market=new Intent(Intent.ACTION_VIEW,android.net.Uri.parse("market://search?q="+encoded+"&c=apps")).setPackage("com.android.vending");startActivity(market);reply("Opening Play Store search for "+term+".");}
+   catch(Exception secondary){try{Intent fallback=new Intent(Intent.ACTION_VIEW,android.net.Uri.parse("https://play.google.com/store/search?q="+encoded+"&c=apps"));startActivity(fallback);reply("Opening Play Store search web page for "+term+".");}catch(Exception last){reply("Play Store search could not be opened.");}}
   }else{reply("Search is unavailable for "+app+". Check if the app is installed.");}
  }
  return true;
