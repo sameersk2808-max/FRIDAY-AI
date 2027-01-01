@@ -240,11 +240,42 @@ String memoryCommand=s.trim();String memoryQuery=memoryCommand.toLowerCase(Local
  void requestDialerRole(){
   try{if(android.os.Build.VERSION.SDK_INT>=29){android.app.role.RoleManager rm=(android.app.role.RoleManager)getSystemService(ROLE_SERVICE);if(rm!=null&&rm.isRoleAvailable(android.app.role.RoleManager.ROLE_DIALER)&&!rm.isRoleHeld(android.app.role.RoleManager.ROLE_DIALER)){startActivityForResult(rm.createRequestRoleIntent(android.app.role.RoleManager.ROLE_DIALER),76);reply("Android will ask whether FRIDAY can become the default phone app. Review the system prompt.");}else reply("FRIDAY already has the dialer role, or Android does not offer it.");}else reply("Default dialer role setup needs Android 10 or newer.");}catch(Exception e){reply("Could not open default dialer role request.");}
  }
+ String buildSmartReply(String incoming){
+  String m=incoming==null?"":incoming.toLowerCase(Locale.ROOT);
+  if(m.matches("(?s).*\\b(thank you|thanks|thx)\\b.*"))return "You're welcome!";
+  if(m.matches("(?s).*\\b(sorry|apologize|apologies)\\b.*"))return "No worries. Thanks for letting me know.";
+  if(m.matches("(?s).*\\b(where are you|where r u|location)\\b.*"))return "I’ll share my location/update with you shortly.";
+  if(m.matches("(?s).*\\b(when|what time|schedule)\\b.*"))return "I’ll check and confirm the time with you.";
+  if(m.matches("(?s).*\\b(can you|could you|please)\\b.*"))return "Let me check and get back to you.";
+  if(m.matches("(?s).*\\b(are you|how are you|how r u)\\b.*"))return "I’m doing well, thanks for asking. How are you?";
+  return "Thanks for your message. I’ll get back to you soon.";
+ }
  void handleNotificationReplyIntent(Intent intent){
   if(intent==null)return;String key=intent.getStringExtra("notification_reply_key");if(key==null||key.isEmpty())return;
   String title=intent.getStringExtra("notification_reply_title");String body=intent.getStringExtra("notification_reply_text");
   intent.removeExtra("notification_reply_key");
-  runOnUiThread(()->new AlertDialog.Builder(this).setTitle("Confirm notification reply").setMessage("Notification: "+(title==null?"":title)+"\\n"+(body==null?"":body)+"\\n\\nSuggested reply: “I’ll get back to you soon.”\\nSend this reply?").setNegativeButton("Cancel",(d,b)->reply("No reply sent.")).setPositiveButton("Send reply",(d,b)->{boolean sent=FridayNotificationListener.sendConfirmedReply(key,"I’ll get back to you soon.");reply(sent?"Confirmed reply sent.":"This notification no longer supports direct reply. Open the app to reply manually.");}).show());
+  runOnUiThread(()->{
+   String suggested=buildSmartReply(body==null?"":body);
+   android.widget.EditText draft=new android.widget.EditText(this);
+   draft.setText(suggested);draft.setMinLines(2);draft.setMaxLines(5);
+   draft.setSelection(draft.getText().length());
+   android.widget.LinearLayout panel=new android.widget.LinearLayout(this);
+   panel.setOrientation(android.widget.LinearLayout.VERTICAL);panel.setPadding(32,8,32,0);
+   android.widget.TextView context=new android.widget.TextView(this);
+   context.setText("Message: "+(title==null?"":title)+"\\n"+(body==null?"":body)+"\\n\\nReview or edit the suggested reply:");
+   panel.addView(context);panel.addView(draft);
+   new AlertDialog.Builder(this).setTitle("FRIDAY Smart Reply").setView(panel)
+    .setNegativeButton("Cancel",(d,b)->reply("No reply sent."))
+    .setPositiveButton("Review and send",(d,b)->{
+      String message=draft.getText().toString().trim();
+      if(message.isEmpty()){reply("Empty reply. Nothing was sent.");return;}
+      new AlertDialog.Builder(this).setTitle("Confirm sending reply")
+       .setMessage("Send this exact reply?\\n\\n"+message)
+       .setNegativeButton("Edit",(dd,ww)->handleNotificationReplyIntent(new Intent().putExtra("notification_reply_key",key).putExtra("notification_reply_title",title).putExtra("notification_reply_text",body)))
+       .setPositiveButton("Send",(dd,ww)->{boolean sent=FridayNotificationListener.sendConfirmedReply(key,message);reply(sent?"Confirmed reply sent.":"This notification no longer supports direct reply. Open the app to reply manually.");})
+       .show();
+    }).show();
+  });
  }
  boolean socialCommand(String original){
   java.util.regex.Matcher m=java.util.regex.Pattern.compile("(?i)^call(?:\\s+to)?\\s+(.+?)\\s+on\\s+whatsapp$").matcher(original.trim());
@@ -294,6 +325,18 @@ String memoryCommand=s.trim();String memoryQuery=memoryCommand.toLowerCase(Local
 
  boolean routeLocalVoice(String q){
  String command=q.toLowerCase(Locale.ROOT).trim();
+ java.util.regex.Matcher reminder=java.util.regex.Pattern.compile("^(?:friday\\s+)?remind me to reply to (.+?) in (\\d+) (minute|minutes|min|hour|hours|hr|hrs)$",java.util.regex.Pattern.CASE_INSENSITIVE).matcher(q.trim());
+ if(reminder.matches()){
+  String target=reminder.group(1).trim();long amount;
+  try{amount=Long.parseLong(reminder.group(2));}catch(Exception ex){reply("Please give a valid reminder time.");return true;}
+  String unit=reminder.group(3).toLowerCase(Locale.ROOT);
+  long factor=(unit.startsWith("h")?3600000L:60000L);
+  if(amount<1||amount>720){reply("Reminder must be between 1 and 720 minutes or hours.");return true;}
+  long delay=amount*factor;
+  boolean saved=FridayFollowUpReminder.schedule(this,"Reply to "+target,delay);
+  reply(saved?"Follow-up reminder set for "+target+" in "+amount+" "+unit+".":"Could not schedule that reminder.");
+  return true;
+ }
  if(command.matches("^(friday )?(run )?(android )?(compatibility )?(check|diagnostics)$|^check friday features$")){
   StringBuilder report=new StringBuilder("FRIDAY compatibility check\\n");
   report.append("Android ").append(android.os.Build.VERSION.RELEASE).append(" (API ").append(android.os.Build.VERSION.SDK_INT).append(")\\n");
