@@ -56,6 +56,6 @@ public final class FridaySocial {
   new AlertDialog.Builder(a).setTitle("FRIDAY confirmation").setMessage(title).setNegativeButton("Cancel",(d,w)->reply.accept("Cancelled. No action taken.")).setPositiveButton("Confirm",(d,w)->clickAction(pkg,action,reply,"Action completed.","Could not identify a unique matching control. No action was taken.")).show();
  }
  private static void media(MainActivity a,int key,Consumer<String> reply,String ok,String fail){
-  try{AudioManager am=(AudioManager)a.getSystemService(Activity.AUDIO_SERVICE);long now=android.os.SystemClock.uptimeMillis();KeyEvent down=new KeyEvent(now,now,KeyEvent.ACTION_DOWN,key,0);KeyEvent up=new KeyEvent(now,now,KeyEvent.ACTION_UP,key,0);boolean accepted=am!=null&&am.dispatchMediaKeyEvent(down)&&am.dispatchMediaKeyEvent(up);reply.accept(accepted?ok:fail);}catch(Exception e){reply.accept(fail);}
+  try{AudioManager am=(AudioManager)a.getSystemService(Activity.AUDIO_SERVICE);long now=android.os.SystemClock.uptimeMillis();KeyEvent down=new KeyEvent(now,now,KeyEvent.ACTION_DOWN,key,0);KeyEvent up=new KeyEvent(now,now,KeyEvent.ACTION_UP,key,0);if(am==null){reply.accept(fail);return;}am.dispatchMediaKeyEvent(down);am.dispatchMediaKeyEvent(up);reply.accept(ok);}catch(Exception e){reply.accept(fail);}
  }
 }
