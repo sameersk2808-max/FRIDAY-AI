@@ -13,13 +13,63 @@ final class FridayMemory {
 
     static synchronized JSONArray read(Context context) {
         try {
-            String raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, "[]");
-            return new JSONArray(raw);
+            SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+            JSONArray stored = new JSONArray(prefs.getString(KEY, "[]"));
+            JSONArray cleaned = new JSONArray();
+            boolean badCreator = false;
+            boolean telugu = false;
+            boolean project = false;
+            for (int i = 0; i < stored.length(); i++) {
+                String fact = stored.optString(i).trim();
+                String lower = fact.toLowerCase(java.util.Locale.ROOT);
+                if (lower.contains("my name is wyra") || lower.contains("creator's name is wyra")
+                        || lower.contains("i am wyra") || lower.contains("iam ur boss")) {
+                    badCreator = true;
+                    continue;
+                }
+                if (lower.equals("i prefer telugu") || lower.equals("prefers speaking in telugu")
+                        || lower.equals("user prefers telugu")) {
+                    if (!telugu) cleaned.put("User prefers Telugu/Tenglish conversation.");
+                    telugu = true;
+                    continue;
+                }
+                if (lower.contains("builds ai models") || lower.contains("building android ai assistant")
+                        || lower.contains("builds android ai assistant")) {
+                    if (!project) cleaned.put("User builds Android AI assistant projects.");
+                    project = true;
+                    continue;
+                }
+                if (!containsIgnoreCase(cleaned, fact)) cleaned.put(fact);
+            }
+            if (badCreator) {
+                JSONArray corrected = new JSONArray();
+                corrected.put("User's name is Sameer.");
+                corrected.put("User is the creator of FRIDAY.");
+                corrected.put("FRIDAY is the AI assistant created by Sameer.");
+                for (int i = 0; i < cleaned.length(); i++) {
+                    String fact = cleaned.optString(i);
+                    if (!fact.equals("User prefers Telugu/Tenglish conversation.")
+                            && !fact.equals("User builds Android AI assistant projects.")) corrected.put(fact);
+                }
+                cleaned = corrected;
+            }
+            if (telugu && !containsIgnoreCase(cleaned, "User prefers Telugu/Tenglish conversation."))
+                cleaned.put("User prefers Telugu/Tenglish conversation.");
+            if (project && !containsIgnoreCase(cleaned, "User builds Android AI assistant projects."))
+                cleaned.put("User builds Android AI assistant projects.");
+            if (!stored.toString().equals(cleaned.toString()))
+                prefs.edit().putString(KEY, cleaned.toString()).apply();
+            return cleaned;
         } catch (Exception e) {
             return new JSONArray();
         }
     }
 
+    private static boolean containsIgnoreCase(JSONArray array, String value) {
+        for (int i = 0; i < array.length(); i++)
+            if (value.equalsIgnoreCase(array.optString(i))) return true;
+        return false;
+    }
     static synchronized boolean add(Context context, String fact) {
         if (fact == null) return false;
         String clean = fact.trim().replaceAll("\\s+", " ");
