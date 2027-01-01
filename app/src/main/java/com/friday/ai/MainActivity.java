@@ -147,6 +147,13 @@ public class MainActivity extends Activity {
  boolean routeMultiStep(String command){
  if(command==null)return false;
  String v=command.trim().replaceAll("[,;]+"," ").replaceAll("\\s+"," ");
+ java.util.regex.Matcher settings=java.util.regex.Pattern.compile("(?i)^(?:open\\s+)?settings(?:\\s+app)?\\s+(?:and\\s+)?(?:go\\s+to|open|show)\\s+(wifi|wi-fi|wireless|bluetooth|display|sound)(?:\\s+settings)?$").matcher(v);
+ if(settings.matches()){
+  String target=settings.group(1).toLowerCase(Locale.ROOT);
+  String action=target.startsWith("wi")?android.provider.Settings.ACTION_WIFI_SETTINGS:target.equals("bluetooth")?android.provider.Settings.ACTION_BLUETOOTH_SETTINGS:target.equals("display")?android.provider.Settings.ACTION_DISPLAY_SETTINGS:android.provider.Settings.ACTION_SOUND_SETTINGS;
+  try{startActivity(new Intent(action));reply("Opened "+target+" settings. Android requires you to confirm any system toggle.");}catch(Exception e){reply("Could not open "+target+" settings on this device.");}
+  return true;
+ }
  java.util.regex.Matcher m=java.util.regex.Pattern.compile("(?i)^(?:open\\s+)?(youtube|chrome|google|spotify|play\\s*store|maps)\\s+(?:and\\s+)?(?:search|find)(?:\\s+(?:for|about))?\\s+(.+?)\\s+(?:and\\s+)?(?:open|play)\\s+(?:the\\s+)?(first|1st|second|2nd|third|3rd)\\s+(result|video|link|song|app|place)$").matcher(v);
  if(!m.matches())return false;
  String canonical="open "+m.group(1)+" and search "+m.group(2)+" and open "+m.group(3)+" "+m.group(4);
@@ -245,7 +252,7 @@ public class MainActivity extends Activity {
  case "spotify":
  i=new Intent("android.media.action.MEDIA_PLAY_FROM_SEARCH").setPackage("com.spotify.music").putExtra(android.app.SearchManager.QUERY,term);break;
  case "playstore":
- i=new Intent(Intent.ACTION_VIEW,android.net.Uri.parse("market://search?q="+encoded)).setPackage("com.android.vending");break;
+ i=new Intent(Intent.ACTION_VIEW,android.net.Uri.parse("market://search?q="+encoded+"&c=apps")).setPackage("com.android.vending");break;
  case "maps":
  i=new Intent(Intent.ACTION_VIEW,android.net.Uri.parse("geo:0,0?q="+encoded));break;
  case "instagram": case "gemini":
@@ -256,8 +263,13 @@ public class MainActivity extends Activity {
  return true;
  default:return false;
  }
- if(i.resolveActivity(getPackageManager())==null){reply("Search is unavailable for "+app+". Check if the app is installed.");return true;}
- startActivity(i);reply("Searching "+app+" for "+term);
+ try{startActivity(i);reply("Searching "+app+" for "+term);}catch(Exception primary){
+  if(app.equals("playstore")){
+   try{Intent fallback=new Intent(Intent.ACTION_VIEW,android.net.Uri.parse("https://play.google.com/store/search?q="+encoded+"&c=apps"));startActivity(fallback);reply("Opening Play Store search in browser for "+term+".");}
+   catch(Exception secondary){reply("Play Store search could not be opened. Check that Google Play Store is installed and enabled.");}
+  }else{reply("Search is unavailable for "+app+". Check if the app is installed.");}
+ }
+ return true;
  }catch(Exception e){reply("Could not start search in "+app+".");}
  return true;
  }
