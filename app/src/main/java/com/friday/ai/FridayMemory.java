@@ -16,7 +16,6 @@ final class FridayMemory {
             SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
             JSONArray stored = new JSONArray(prefs.getString(KEY, "[]"));
             JSONArray cleaned = new JSONArray();
-            boolean badCreator = false;
             boolean telugu = false;
             boolean project = false;
             for (int i = 0; i < stored.length(); i++) {
@@ -24,7 +23,6 @@ final class FridayMemory {
                 String lower = fact.toLowerCase(java.util.Locale.ROOT);
                 if (lower.contains("my name is wyra") || lower.contains("creator's name is wyra")
                         || lower.contains("i am wyra") || lower.contains("iam ur boss")) {
-                    badCreator = true;
                     continue;
                 }
                 if (lower.equals("i prefer telugu") || lower.equals("prefers speaking in telugu")
