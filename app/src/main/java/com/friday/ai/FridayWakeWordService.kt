@@ -168,6 +168,7 @@ class FridayWakeWordService : Service() {
                 val buffer = ShortArray(SAMPLE_RATE / 10)
                 var chunksSinceLevelLog = 0
                 var peakSinceLevelLog = 0f
+                var decodeCount = 0
                 while (running.get()) {
                     val count = audio.read(buffer, 0, buffer.size)
                     if (count < 0) throw IllegalStateException("AudioRecord read failed: $count")
@@ -177,14 +178,20 @@ class FridayWakeWordService : Service() {
                     chunksSinceLevelLog++
                     if (chunksSinceLevelLog >= 50) {
                         val levelPercent = (peakSinceLevelLog * 100).toInt().coerceIn(0, 100)
-                        Log.i("FridayWakeWord", "Microphone audio active; peak=" + peakSinceLevelLog + "; level=" + levelPercent + "%")
-                        FridayVoice.setState("Wake mic active · " + levelPercent + "%")
+                        Log.i("FridayWakeWord", "Microphone audio active; peak=" + peakSinceLevelLog + "; level=" + levelPercent + "%; KWS decodes=" + decodeCount)
+                        val diagnosticState = if (decodeCount == 0) {
+                            "Wake mic " + levelPercent + "% · KWS waiting"
+                        } else {
+                            "Wake KWS active · " + decodeCount + " decodes · mic " + levelPercent + "%"
+                        }
+                        FridayVoice.setState(diagnosticState)
                         chunksSinceLevelLog = 0
                         peakSinceLevelLog = 0f
                     }
                     localStream.acceptWaveform(samples, sampleRate = SAMPLE_RATE)
                     while (localSpotter.isReady(localStream)) {
                         localSpotter.decode(localStream)
+                        decodeCount++
                         val result = localSpotter.getResult(localStream).keyword.trim()
                         if (result.isNotEmpty()) {
                             Log.i("FridayWakeWord", "Keyword candidate detected: " + result)
