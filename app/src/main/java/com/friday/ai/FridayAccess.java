@@ -360,11 +360,10 @@ private void collectCandidates(AccessibilityNodeInfo root,String app,java.util.L
   if(v.equals("home")||v.equals("go home"))return performGlobalAction(GLOBAL_ACTION_HOME);
   int action=v.equals("scroll down")?AccessibilityNodeInfo.ACTION_SCROLL_FORWARD:v.equals("scroll up")?AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD:0;
   if(action==0)return false;
-  if(android.os.Build.VERSION.SDK_INT>=34){int global=v.equals("scroll down")?GLOBAL_ACTION_SCROLL_FORWARD:GLOBAL_ACTION_SCROLL_BACKWARD;if(performGlobalAction(global))return true;}
   if(scroll(getRootInActiveWindow(),action,0))return true;
   android.util.DisplayMetrics dm=getResources().getDisplayMetrics();float x=dm.widthPixels*0.5f,y1=dm.heightPixels*(v.equals("scroll down")?0.78f:0.30f),y2=dm.heightPixels*(v.equals("scroll down")?0.28f:0.78f);
   android.graphics.Path path=new android.graphics.Path();path.moveTo(x,y1);path.lineTo(x,y2);
-  return dispatchGesture(new GestureDescription.Builder().addStroke(new GestureDescription.StrokeDescription(path,0,380)).build(),null,null);
+  return dispatchGesture(new android.accessibilityservice.GestureDescription.Builder().addStroke(new android.accessibilityservice.GestureDescription.StrokeDescription(path,0,380)).build(),null,null);
  }
  private boolean scroll(AccessibilityNodeInfo n,int a,int d){if(n==null||d>30)return false;if(n.isScrollable()&&n.isEnabled()&&n.isVisibleToUser()&&n.performAction(a))return true;for(int i=0;i<n.getChildCount();i++)if(scroll(n.getChild(i),a,d+1))return true;return false;}
 }
