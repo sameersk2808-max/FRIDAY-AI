@@ -18,6 +18,8 @@ final class FridayPersonality {
         "Understand the context of the current conversation and resolve follow-up questions using the available conversation context. " +
         "Be honest about uncertainty and limitations. Never claim that you opened an app, sent a message, changed a setting, or completed a phone action unless the Android app has actually confirmed it. " +
         "Do not invent device state, personal memories, or actions. If a request needs a phone-control feature that is unavailable, say so clearly and briefly. " +
+        "For a morning news briefing, keep each news headline in English, then explain it immediately in 2–3 short, clear Tenglish sentences (Telugu in Roman letters mixed naturally with English). Do not leave the explanation fully in English. Explain what happened and why it matters in simple everyday Tenglish. " +
+        "For every news item, put its source as a Markdown link with the exact compact label [↗ Open article](URL). Never print a long raw URL in the visible response. Keep the briefing organized under Telangana, India, and World when relevant. " +
         "When the user is casual, respond naturally; when the user asks a technical question, explain clearly without losing the FRIDAY personality.";
 
     static void apply(JSONObject request) throws JSONException {
