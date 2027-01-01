@@ -236,4 +236,16 @@ public class MainActivity extends Activity {
  }
  String normalizeApp(String value){StringBuilder out=new StringBuilder();for(char c:value.toLowerCase(Locale.ROOT).toCharArray())if(Character.isLetterOrDigit(c))out.append(c);return out.toString();}
  void reply(String s){if(Looper.myLooper()!=Looper.getMainLooper()){runOnUiThread(()->reply(s));return;}if(current!=this||w==null)return;w.evaluateJavascript("show("+org.json.JSONObject.quote(s)+")",null);String spoken=s.replaceAll("(?m)^\\[([^\\]]+)\\]\\(https?://[^)]+\\)$","$1").replaceAll("(?m)^Read Full Article: https?://\\S+$","").replaceAll("https?://\\S+","");if(FridayVoice.active&&FridayVoice.instance!=null){if(!s.equals("Thinking…"))FridayVoice.instance.say(spoken);}else if(t!=null&&!s.equals("Thinking…"))t.speak(spoken,TextToSpeech.QUEUE_FLUSH,null,"friday");}
+
+  @JavascriptInterface public void checkOpenRouterUsage(){
+   runOnUiThread(()->reply("Checking OpenRouter usage…"));
+   new Thread(()->{
+    String key=getPreferences(0).getString("openrouter_key","");
+    String report=FridayProviderMonitor.checkOpenRouter(key);
+    runOnUiThread(()->{
+     if(current!=this)return;
+     new AlertDialog.Builder(this).setTitle("OpenRouter Usage").setMessage(report).setPositiveButton("OK",null).show();
+    });
+   }).start();
+  }
 }
