@@ -41,23 +41,16 @@ public class MainActivity extends Activity {
   String[] labels=new String[facts.length()];
   for(int i=0;i<facts.length();i++)labels[i]=(i+1)+". "+facts.optString(i);
   new AlertDialog.Builder(this).setTitle("Select a memory to edit or delete").setItems(labels,(dialog,index)->{
-   String[] actions={"Edit memory","Delete memory"};
-   new AlertDialog.Builder(this).setTitle("Memory "+(index+1)).setItems(actions,(d,choice)->{
-    if(choice==0){
-     android.widget.EditText field=new android.widget.EditText(this);field.setText(facts.optString(index));field.setSelection(field.length());field.setSingleLine(false);
-     new AlertDialog.Builder(this).setTitle("Update saved memory").setView(field).setNegativeButton("Cancel",null).setPositiveButton("Save",(dd,which)->{
-      boolean ok=FridayMemory.update(this,index,field.getText().toString());
-      reply(ok?"Memory updated.":"Memory was not changed. Check its length or duplicate content.");
-     }).show();
-    }else{
-     new AlertDialog.Builder(this).setTitle("Delete this memory?").setMessage(facts.optString(index)).setNegativeButton("Cancel",null).setPositiveButton("Delete",(dd,which)->reply(FridayMemory.delete(this,index)?"Memory deleted.":"Could not delete that memory.")).show();
-    }
+   new AlertDialog.Builder(this).setTitle("Memory "+(index+1)).setItems(new String[]{"Edit memory","Delete memory"},(d,choice)->{
+    if(choice==0){android.widget.EditText field=new android.widget.EditText(this);field.setText(facts.optString(index));field.setSelection(field.length());field.setSingleLine(false);
+     new AlertDialog.Builder(this).setTitle("Update saved memory").setView(field).setNegativeButton("Cancel",null).setPositiveButton("Save",(dd,which)->reply(FridayMemory.update(this,index,field.getText().toString())?"Memory updated.":"Memory was not changed. Check length or duplicate content.")).show();
+    }else new AlertDialog.Builder(this).setTitle("Delete this memory?").setMessage(facts.optString(index)).setNegativeButton("Cancel",null).setPositiveButton("Delete",(dd,which)->reply(FridayMemory.delete(this,index)?"Memory deleted.":"Could not delete that memory.")).show();
    }).show();
   }).show();
  });}
  @JavascriptInterface public void manageConversations(){runOnUiThread(()->new AlertDialog.Builder(this).setTitle("Conversation management").setItems(new String[]{"New chat","Clear saved conversation history"},(d,choice)->{
   if(choice==0){clearConversationHistory();if(w!=null)w.evaluateJavascript("if(typeof resetChat==='function'){resetChat();}",null);reply("New chat started. Previous conversation context cleared.");}
-  else new AlertDialog.Builder(this).setTitle("Clear conversation history?").setMessage("This permanently clears the saved AI context and starts a clean conversation. Long-term memories are kept.").setNegativeButton("Cancel",null).setPositiveButton("Clear",(dd,which)->{clearConversationHistory();if(w!=null)w.evaluateJavascript("if(typeof resetChat==='function'){resetChat();}",null);reply("Conversation history cleared. Long-term memories are unchanged.");}).show();
+  else new AlertDialog.Builder(this).setTitle("Clear conversation history?").setMessage("This clears saved AI context. Long-term memories are kept.").setNegativeButton("Cancel",null).setPositiveButton("Clear",(dd,which)->{clearConversationHistory();if(w!=null)w.evaluateJavascript("if(typeof resetChat==='function'){resetChat();}",null);reply("Conversation history cleared. Long-term memories are unchanged.");}).show();
  }).show());}
  void clearConversationHistory(){synchronized(historyLock){conversationHistory.clear();}getPreferences(0).edit().remove("conversation_history").apply();}
  void askAI(String question){reply("Thinking…");new Thread(()->{
@@ -257,3 +250,21 @@ public class MainActivity extends Activity {
  else reply("App not found: "+name);
  return true;
  }
+
+ return false;
+ }
+ String normalizeApp(String value){StringBuilder out=new StringBuilder();for(char c:value.toLowerCase(Locale.ROOT).toCharArray())if(Character.isLetterOrDigit(c))out.append(c);return out.toString();}
+ void reply(String s){if(Looper.myLooper()!=Looper.getMainLooper()){runOnUiThread(()->reply(s));return;}if(current!=this||w==null)return;w.evaluateJavascript("show("+org.json.JSONObject.quote(s)+")",null);String spoken=s.replaceAll("(?m)^\\[([^\\]]+)\\]\\(https?://[^)]+\\)$","$1").replaceAll("(?m)^Read Full Article: https?://\\S+$","").replaceAll("https?://\\S+","");if(FridayVoice.active&&FridayVoice.instance!=null){if(!s.equals("Thinking…"))FridayVoice.instance.say(spoken);}else if(t!=null&&!s.equals("Thinking…"))t.speak(spoken,TextToSpeech.QUEUE_FLUSH,null,"friday");}
+
+  @JavascriptInterface public void checkOpenRouterUsage(){
+   runOnUiThread(()->reply("Checking OpenRouter usage…"));
+   new Thread(()->{
+    String key=getPreferences(0).getString("openrouter_key","");
+    String report=FridayProviderMonitor.checkOpenRouter(key);
+    runOnUiThread(()->{
+     if(current!=this)return;
+     new AlertDialog.Builder(this).setTitle("OpenRouter Usage").setMessage(report).setPositiveButton("OK",null).show();
+    });
+   }).start();
+  }
+}
