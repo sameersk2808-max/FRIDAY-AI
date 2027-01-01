@@ -41,18 +41,7 @@ final class FridayMemory {
                 }
                 if (!containsIgnoreCase(cleaned, fact)) cleaned.put(fact);
             }
-            if (badCreator) {
-                JSONArray corrected = new JSONArray();
-                corrected.put("User's name is Sameer.");
-                corrected.put("User is the creator of FRIDAY.");
-                corrected.put("FRIDAY is the AI assistant created by Sameer.");
-                for (int i = 0; i < cleaned.length(); i++) {
-                    String fact = cleaned.optString(i);
-                    if (!fact.equals("User prefers Telugu/Tenglish conversation.")
-                            && !fact.equals("User builds Android AI assistant projects.")) corrected.put(fact);
-                }
-                cleaned = corrected;
-            }
+            // Remove invalid creator claims without inserting unverified identity facts.
             if (telugu && !containsIgnoreCase(cleaned, "User prefers Telugu/Tenglish conversation."))
                 cleaned.put("User prefers Telugu/Tenglish conversation.");
             if (project && !containsIgnoreCase(cleaned, "User builds Android AI assistant projects."))
