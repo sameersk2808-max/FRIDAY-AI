@@ -151,7 +151,7 @@ class FridayWakeWordService : Service() {
                 )
                 if (minBuffer <= 0) throw IllegalStateException("Unsupported microphone format")
                 val audio = AudioRecord(
-                    MediaRecorder.AudioSource.VOICE_RECOGNITION,
+                    MediaRecorder.AudioSource.MIC,
                     SAMPLE_RATE,
                     AudioFormat.CHANNEL_IN_MONO,
                     AudioFormat.ENCODING_PCM_16BIT,
@@ -164,17 +164,28 @@ class FridayWakeWordService : Service() {
                 recorder = audio
                 audio.startRecording()
                 FridayVoice.setState("Wake word ready · listening")
+                Log.i("FridayWakeWord", "KeywordSpotter initialized; starting 16 kHz microphone stream")
                 val buffer = ShortArray(SAMPLE_RATE / 10)
+                var chunksSinceLevelLog = 0
+                var peakSinceLevelLog = 0f
                 while (running.get()) {
                     val count = audio.read(buffer, 0, buffer.size)
-                    if (count <= 0) continue
+                    if (count < 0) throw IllegalStateException("AudioRecord read failed: $count")
+                    if (count == 0) continue
                     val samples = FloatArray(count) { buffer[it] / 32768.0f }
+                    for (sample in samples) peakSinceLevelLog = maxOf(peakSinceLevelLog, kotlin.math.abs(sample))
+                    chunksSinceLevelLog++
+                    if (chunksSinceLevelLog >= 50) {
+                        Log.i("FridayWakeWord", "Microphone audio active; peak=" + peakSinceLevelLog)
+                        chunksSinceLevelLog = 0
+                        peakSinceLevelLog = 0f
+                    }
                     localStream.acceptWaveform(samples, sampleRate = SAMPLE_RATE)
                     while (localSpotter.isReady(localStream)) {
                         localSpotter.decode(localStream)
                         val result = localSpotter.getResult(localStream).keyword.trim()
-                        // Only one keyword is configured, so accept any non-empty KWS result.
                         if (result.isNotEmpty()) {
+                            Log.i("FridayWakeWord", "Keyword candidate detected: " + result)
                             FridayVoice.setState("Hey FRIDAY detected · listening")
                             localSpotter.reset(localStream)
                             detected = true
@@ -204,6 +215,7 @@ class FridayWakeWordService : Service() {
                         stopSelf()
                     }, 250)
                 } else if (!handoff && getSharedPreferences("friday_wake", MODE_PRIVATE).getBoolean("enabled", false)) {
+                    running.set(false)
                     FridayVoice.setState("Wake word recovering…")
                     scheduleRecovery()
                 }
