@@ -48,12 +48,34 @@ public class MainActivity extends Activity {
   }catch(Exception ignored){}
   return out.toString();
  }
- @JavascriptInterface public String getSelectedVoice(){return selectedVoiceName==null?"":selectedVoiceName;}
- @JavascriptInterface public void setVoiceChoice(String name){
-  if(name==null)return;
-  selectedVoiceName=name;
-  getPreferences(0).edit().putString("voice_name",name).apply();
-  applySelectedVoice(t);
+ @JavascriptInterface public String getSelectedVoice(){return getPreferences(0).getString("voice_preset","default");}
+ @JavascriptInterface public void setVoiceChoice(String preset){
+  if(preset==null)return;
+  String lang=preset.startsWith("te-")?"te":preset.startsWith("hi-")?"hi":"en";
+  String gender=preset.toLowerCase(java.util.Locale.ROOT).contains("female")?"female":preset.toLowerCase(java.util.Locale.ROOT).contains("male")?"male":"";
+  String chosen="";
+  try{if(t!=null&&t.getVoices()!=null){int best=-999;for(android.speech.tts.Voice v:t.getVoices()){
+   if(!lang.equalsIgnoreCase(v.getLocale().getLanguage())||v.isNetworkConnectionRequired())continue;
+   String n=v.getName().toLowerCase(java.util.Locale.ROOT);int score=0;
+   if(gender.equals("female")){if(n.contains("female")||n.contains("woman")||n.contains("fem"))score+=8;if(n.contains("male")||n.contains("man"))score-=8;}
+   if(gender.equals("male")){if(n.contains("male")||n.contains("man"))score+=8;if(n.contains("female")||n.contains("woman"))score-=8;}
+   if(v.getQuality()>=400)score+=2;if(v.getLatency()<=200)score++;
+   if(score>best){best=score;chosen=v.getName();}
+  }} }catch(Exception ignored){}
+  selectedVoiceName=chosen;
+  getPreferences(0).edit().putString("voice_preset",preset).putString("voice_name",chosen).apply();
+  float pitch=1.08f,speed=.94f;
+  if(preset.equals("jarvis")){pitch=.78f;speed=.88f;}
+  else if(preset.equals("ultron")){pitch=.68f;speed=.92f;}
+  else if(preset.equals("friday")){pitch=1.22f;speed=.96f;}
+  else if(preset.equals("te-female-soft")){pitch=1.18f;speed=.88f;}
+  else if(preset.equals("te-female-natural")){pitch=1.12f;speed=.96f;}
+  else if(preset.equals("te-male-natural")){pitch=.92f;speed=.96f;}
+  else if(preset.equals("te-jarvis")){pitch=.82f;speed=.90f;}
+  else if(preset.equals("hi-female")){pitch=1.18f;speed=.96f;}
+  else if(preset.equals("hi-male")){pitch=.92f;speed=.96f;}
+  getPreferences(0).edit().putFloat("voice_pitch",pitch).putFloat("voice_speed",speed).apply();
+  if(t!=null){t.setPitch(pitch);t.setSpeechRate(speed);applySelectedVoice(t);}
   FridayVoice.applyVoiceSettings();
  }
  void applySelectedVoice(TextToSpeech engine){
