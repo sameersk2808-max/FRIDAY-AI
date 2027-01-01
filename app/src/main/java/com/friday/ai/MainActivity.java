@@ -205,10 +205,10 @@ String memoryCommand=s.trim();String memoryQuery=memoryCommand.toLowerCase(Local
  }
 
  boolean socialCommand(String original){
-  java.util.regex.Matcher m=java.util.regex.Pattern.compile("(?i)^call(?:\\s+to)?\\s+(.+)$").matcher(original.trim());
-  if(m.matches()){startPhoneCall(m.group(1).trim());return true;}
-  m=java.util.regex.Pattern.compile("(?i)^call(?:\\s+to)?\\s+(.+?)\\s+on\\s+whatsapp$").matcher(original.trim());
+  java.util.regex.Matcher m=java.util.regex.Pattern.compile("(?i)^call(?:\\s+to)?\\s+(.+?)\\s+on\\s+whatsapp$").matcher(original.trim());
   if(m.matches()){openContactOrNumber("WhatsApp call",m.group(1),"");return true;}
+  m=java.util.regex.Pattern.compile("(?i)^call(?:\\s+to)?\\s+(?!.*\\s+and\\s+ask\\b)(?!.*\\s+on\\s+whatsapp$)(.+)$").matcher(original.trim());
+  if(m.matches()){startPhoneCall(m.group(1).trim());return true;}
   m=java.util.regex.Pattern.compile("(?i)^(?:message|text|send message to)\\s+(.+?)\\s+on\\s+whatsapp(?:\\s+(?:saying|message)\\s+(.+))?$").matcher(original.trim());
   if(m.matches()){openContactOrNumber("WhatsApp message",m.group(1),m.group(2)==null?"":m.group(2));return true;}
   m=java.util.regex.Pattern.compile("(?i)^(?:message|text|call)(?:\\s+to)?\\s+@?([a-z0-9._]{1,30})\\s+on\\s+instagram$").matcher(original.trim());
