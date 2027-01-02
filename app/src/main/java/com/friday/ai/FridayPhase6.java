@@ -77,7 +77,7 @@ final class FridayPhase6 {
   if(paused||readPaused(c))out.append("; queue paused");
   return out.toString();
  }
- static void resumePending(Context c){paused=false;savePaused(c,false);start(c);}
+ static void resumePending(Context c){paused=false;savePaused(c,false);if(hasPending(c))start(c);}
  static synchronized void recoverInterrupted(Context c){JSONArray a=readQueue(c);boolean changed=false;for(int i=0;i<a.length();i++){JSONObject o=a.optJSONObject(i);if(o!=null&&"running".equals(o.optString("state"))){try{o.put("state","pending");changed=true;}catch(Exception ignored){}}}if(changed)saveQueue(c,a);}
  static boolean hasPending(Context c){return firstPending(readQueue(c))>=0;}
  static String retryFailed(Context c){JSONArray a=readQueue(c);int count=0;for(int i=0;i<a.length();i++){JSONObject o=a.optJSONObject(i);if(o!=null&&"failed".equals(o.optString("state"))){try{o.put("state","pending").remove("result");count++;}catch(Exception ignored){}}}saveQueue(c,a);return count==0?"No failed tasks to retry.":count+" failed task(s) returned to the queue.";}
