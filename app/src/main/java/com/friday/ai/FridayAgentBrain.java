@@ -149,9 +149,9 @@ final class FridayAgentBrain {
                 "You are FRIDAY's task planner. Convert the user's request into a JSON array of 1 to 8 short command strings. " +
                 "Only plan reversible, low-risk phone navigation and search. Never plan sending messages, calls, payments, purchases, " +
                 "logging in, entering passwords, deleting data, force-stopping apps, or tapping arbitrary screen controls. " +
-                "Allowed command forms: 'open chrome|youtube|google|spotify|play store|maps'; " +
-                "'open [one of those apps] and search [query]'; " +
-                "'open [one of those apps] and search [query] and open first|second|third result'; " +
+                "Allowed command forms: 'open [exact installed app label]'; " +
+                "'open [exact installed app label] and search [query]'; " +
+                "'open chrome|youtube|google|spotify|play store|maps and search [query] and open first|second|third result'; " +
                 "'search [query] in chrome|youtube|google|play store|maps'; " +
                 "'scroll up'; 'scroll down'; 'go back'; 'go home'; 'open recent apps'; " +
                 "'open notifications'; 'open quick settings'; 'wait N seconds' where N is 1 to 30; " +
@@ -204,8 +204,8 @@ final class FridayAgentBrain {
     private static boolean isAllowed(String step) {
         String s = step.toLowerCase(Locale.ROOT);
         String apps = "(youtube|chrome|google|spotify|play store|maps)";
-        return s.matches("open " + apps) ||
-            s.matches("open " + apps + " and search .{1,180}") ||
+        return s.matches("open .{1,80}") ||
+            s.matches("open .{1,80} and search .{1,180}") ||
             s.matches("open " + apps + " and search .{1,150} and open (first|second|third) result") ||
             s.matches("search .{1,180} in (chrome|youtube|google|play store|maps)") ||
             s.matches("scroll (up|down)|go back|go home|open recent apps|open notifications|open quick settings") ||
