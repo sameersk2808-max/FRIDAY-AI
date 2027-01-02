@@ -153,6 +153,8 @@ final class FridayAgentBrain {
                 "'search [query] in chrome|youtube|google|play store|maps'; " +
                 "'scroll up'; 'scroll down'; 'go back'; 'go home'; 'open recent apps'; " +
                 "'open notifications'; 'open quick settings'; 'wait N seconds' where N is 1 to 30; " +
+                "'search images for [query] and download first image'; " +
+                "'set latest downloaded image as lock screen wallpaper'. " +
                 "'volume up'; 'volume down'; 'mute volume'; 'unmute volume'; " +
                 "'turn on wifi'; 'turn off wifi'; 'turn on bluetooth'; 'turn off bluetooth'. " +
                 "Do not invent extra steps or app names. Return JSON only, no markdown. " +
@@ -207,6 +209,8 @@ final class FridayAgentBrain {
             s.matches("scroll (up|down)|go back|go home|open recent apps|open notifications|open quick settings") ||
             s.matches("wait ([1-9]|[12][0-9]|30) seconds?") ||
             s.matches("volume up|volume down|mute volume|unmute volume") ||
-            s.matches("turn (on|off) (wifi|wi-fi|bluetooth)");
+            s.matches("turn (on|off) (wifi|wi-fi|bluetooth)") ||
+            s.matches("search images for .{1,150} and download first image") ||
+            s.matches("set latest downloaded image as lock screen wallpaper");
     }
 }
