@@ -75,7 +75,8 @@ export default {
       const raw = llmBody?.choices?.[0]?.message?.content;
       if (typeof raw !== "string") return json({ error: "Provider returned no code proposal" }, 502);
       const cleanedRaw = raw.replace(/^```json\s*/i, "").replace(/```\s*$/, "");
-      const proposal = JSON.parse(cleanedRaw);\n      const patches: Patch[] = proposal.files;
+      const proposal = JSON.parse(cleanedRaw);
+      const patches: Patch[] = proposal.files;
       if (!Array.isArray(patches) || patches.length < 1 || patches.length > 5) {
         return json({ status: "needs_manual_work", summary: proposal.summary || "No safe code patch was generated." }, 200);
       }
@@ -113,7 +114,7 @@ export default {
           title: "FRIDAY capability proposal",
           head: branch,
           base,
-          body: "## Generated proposal\\n\\n" + (proposal.summary || "Generated code proposal.") + "\\n\\n- [ ] Review every changed line\\n- [ ] Run CI and inspect logs\\n- [ ] Test on a real Android device\\n\\nThis PR is not auto-merged or auto-released."
+          body: "## Generated proposal\n\n" + (proposal.summary || "Generated code proposal.") + "\n\n- [ ] Review every changed line\n- [ ] Run CI and inspect logs\n- [ ] Test on a real Android device\n\nThis PR is not auto-merged or auto-released."
         })
       });
       return json({ status: "proposal_created", pull_request: pr.html_url, branch, summary: proposal.summary || "" }, 201);
