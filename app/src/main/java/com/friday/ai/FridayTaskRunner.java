@@ -62,7 +62,7 @@ final class FridayTaskRunner {
      retryCount[0]++;
      report.append("   First attempt failed. Retrying this safe app-launch command once.\\n");
      callbackUsed[0]=false;
-     if(dispatchStep(context,step,result))return;
+     if(dispatchStep(context,step,resultRef.get()))return;
     }
     report.append("   Stopped: action failed after the allowed retry, or the command is not safe to repeat.\\n");
     reply.accept(report.toString());
