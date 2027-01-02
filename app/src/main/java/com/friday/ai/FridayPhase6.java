@@ -23,6 +23,9 @@ final class FridayPhase6 {
   if(raw==null)return false;
   String q=raw.trim().replaceAll("\\s+"," ");
   String low=q.toLowerCase(Locale.ROOT);
+  if(low.matches("^(battery status|check battery)$")){android.os.BatteryManager bm=(android.os.BatteryManager)c.getSystemService(Context.BATTERY_SERVICE);int level=bm==null?-1:bm.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY);boolean saver=android.os.Build.VERSION.SDK_INT>=21&&bm!=null&&bm.isPowerSaveMode();reply.accept("Battery: "+(level<0?"unavailable":level+"%")+"; Battery Saver: "+(saver?"on":"off")+".");return true;}
+  if(low.matches("^(quiet notifications|pause notification reading)$")){c.getSharedPreferences("friday_notifications",0).edit().putBoolean("read_aloud",false).apply();reply.accept("Notification read-aloud paused. Notifications remain available in Android.");return true;}
+  if(low.matches("^(resume notification reading|read notifications aloud)$")){c.getSharedPreferences("friday_notifications",0).edit().putBoolean("read_aloud",true).apply();reply.accept("Notification read-aloud resumed.");return true;}
   if(low.matches("^(pause|pause tasks|pause background tasks)$")){paused=true;savePaused(c,true);reply.accept("Background task queue paused.");return true;}
   if(low.matches("^(resume|resume tasks|resume background tasks)$")){paused=false;savePaused(c,false);start(c);reply.accept("Background task queue resumed.");return true;}
   if(low.matches("^(cancel tasks|cancel all tasks|clear task queue)$")){generation++;running=false;paused=false;saveQueue(c,new JSONArray());savePaused(c,false);c.stopService(new Intent(c,FridayBackgroundService.class));reply.accept("Pending FRIDAY tasks cancelled and queue cleared.");return true;}
