@@ -43,12 +43,12 @@ public final class FridaySelfDevelopment {
         if (cleaned.length() > 240) cleaned = cleaned.substring(0, 240);
         String old = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_GAPS, "");
         String line = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
-                .format(new Date()) + " | " + cleaned.replace("\\n", " ");
+                .format(new Date()) + " | " + cleaned.replace("\n", " ");
         String[] rows = (old == null || old.isEmpty()) ? new String[0] : old.split("\\n");
         StringBuilder saved = new StringBuilder();
         int start = Math.max(0, rows.length - MAX_GAPS + 1);
         for (int i = start; i < rows.length; i++) {
-            if (!rows[i].trim().isEmpty()) saved.append(rows[i]).append("\\n");
+            if (!rows[i].trim().isEmpty()) saved.append(rows[i]).append("\n");
         }
         saved.append(line);
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_GAPS, saved.toString()).apply();
@@ -60,6 +60,6 @@ public final class FridaySelfDevelopment {
     private static String list(Context context) {
         String value = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_GAPS, "");
         if (value == null || value.trim().isEmpty()) return "No missing capability requests saved.";
-        return "Saved missing capability requests:\\n" + value;
+        return "Saved missing capability requests:\n" + value;
     }
 }
