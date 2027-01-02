@@ -112,6 +112,13 @@ final class FridayAgentBrain {
                     if (steps.size() == 1) {
                         String step = steps.get(0);
                         boolean routed = FridayAccess.executeRankedSearch(context, step, reply);
+                        MainActivity active = MainActivity.current;
+                        if (!routed && active != null) routed = FridaySocial.route(active, step, reply);
+                        if (!routed && active != null) routed = FridayDailyTools.route(active, step, reply);
+                        if (!routed && active != null) routed = FridayLiveInfo.route(active, step, reply);
+                        if (!routed && active != null) routed = FridayMailTools.route(active, step, reply);
+                        if (!routed) routed = FridayPhase8.handle(context, step, reply);
+                        if (!routed) routed = FridayPhase6.handle(context, step, reply);
                         if (!routed) routed = FridayPhase5.handle(context, step, reply);
                         if (!routed) routed = FridayWallpaper.handle(context, step, reply);
                         if (!routed) routed = FridayPhase3.handle(context, step, reply);
