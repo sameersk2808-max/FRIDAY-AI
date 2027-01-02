@@ -1,7 +1,8 @@
 package com.friday.ai;
 import android.app.*;import android.os.*;import android.content.*;import android.speech.*;import android.speech.tts.TextToSpeech;import android.webkit.*;import java.util.*;
 public class MainActivity extends Activity {
- boolean visionOn=false; boolean screenKeepAwake=false;\n void setScreenKeepAwake(boolean enabled){screenKeepAwake=enabled;if(enabled)getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);else getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);}
+ boolean visionOn=false; boolean screenKeepAwake=false;
+ void setScreenKeepAwake(boolean enabled){screenKeepAwake=enabled;if(enabled)getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);else getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);}
  String pendingContactAction="",pendingContactBody=""; String pendingCallRecipient="";
  @JavascriptInterface public void toggleVision(){runOnUiThread(()->{if(visionOn||FridayVision.active){stopService(new Intent(this,FridayVision.class));visionOn=false;return;} android.media.projection.MediaProjectionManager pm=(android.media.projection.MediaProjectionManager)getSystemService(MEDIA_PROJECTION_SERVICE);visionOn=true;try{startActivityForResult(pm.createScreenCaptureIntent(),73);}catch(Exception e){visionOn=false;reply("Could not request screen capture.");}});}
  static volatile MainActivity current;
