@@ -23,8 +23,8 @@ public final class FridayDailyTools {
             int hour = Integer.parseInt(alarm.group(1));
             int minute = alarm.group(2) == null ? 0 : Integer.parseInt(alarm.group(2));
             String meridiem = alarm.group(3);
-            if (minute > 59 || hour < 1 || hour > 12) {
-                reply.accept("Please give a valid alarm time, for example 5 PM or 5:30 PM.");
+            if (minute > 59 || (meridiem == null ? (hour < 0 || hour > 23) : (hour < 1 || hour > 12))) {
+                reply.accept("Please give a valid alarm time, for example 5 PM, 17:00, or 5:30 PM.");
                 return true;
             }
             if (meridiem != null) {
@@ -37,13 +37,14 @@ public final class FridayDailyTools {
                         .putExtra(AlarmClock.EXTRA_MINUTES, minute)
                         .putExtra(AlarmClock.EXTRA_MESSAGE, "FRIDAY alarm")
                         .putExtra(AlarmClock.EXTRA_SKIP_UI, false);
-                if (intent.resolveActivity(activity.getPackageManager()) == null) {
-                    reply.accept("No compatible Clock app is available to set the alarm.");
-                } else {
-                    activity.startActivity(intent);
-                    reply.accept("Android Clock opened with the alarm time. Review it and tap Save to confirm.");
-                }
-            } catch (Exception e) { reply.accept("Could not open the Clock alarm form."); }
+                // Package visibility can make resolveActivity return null even when
+                // Android has a default Clock handler. Start the public alarm intent
+                // directly and let Android report a genuine ActivityNotFoundException.
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                activity.startActivity(intent);
+                reply.accept("Android Clock opened with the alarm time. Review it and tap Save to confirm.");
+            } catch (android.content.ActivityNotFoundException e) { reply.accept("No compatible Clock app is available to set the alarm."); }
+            catch (Exception e) { reply.accept("Could not open the Clock alarm form: " + e.getClass().getSimpleName()); }
             return true;
         }
 
