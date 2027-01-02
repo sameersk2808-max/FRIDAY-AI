@@ -1,6 +1,7 @@
 package com.friday.ai;
 
 import android.app.Activity;
+import android.provider.AlarmClock;
 import android.content.Intent;
 import android.net.Uri;
 import java.util.Locale;
@@ -16,6 +17,38 @@ public final class FridayDailyTools {
         if (raw == null) return false;
         String command = raw.trim();
         String lower = command.toLowerCase(Locale.ROOT).replaceAll("\\s+", " ");
+
+        if (FridayProactiveIntuition.route(activity, command, reply)) return true;
+
+        Matcher alarm = Pattern.compile("(?i)^(?:set|create) (?:an? )?alarm (?:at )?(\\d{1,2})(?::(\\d{2}))?\\s*(am|pm)?$").matcher(command);
+        if (alarm.matches()) {
+            int hour = Integer.parseInt(alarm.group(1));
+            int minute = alarm.group(2) == null ? 0 : Integer.parseInt(alarm.group(2));
+            String meridiem = alarm.group(3);
+            if (minute > 59 || (meridiem == null ? (hour < 0 || hour > 23) : (hour < 1 || hour > 12))) {
+                reply.accept("Please give a valid alarm time, for example 5 PM, 17:00, or 5:30 PM.");
+                return true;
+            }
+            if (meridiem != null) {
+                if (hour == 12) hour = 0;
+                if (meridiem.equalsIgnoreCase("pm")) hour += 12;
+            }
+            try {
+                Intent intent = new Intent(AlarmClock.ACTION_SET_ALARM)
+                        .putExtra(AlarmClock.EXTRA_HOUR, hour)
+                        .putExtra(AlarmClock.EXTRA_MINUTES, minute)
+                        .putExtra(AlarmClock.EXTRA_MESSAGE, "FRIDAY alarm")
+                        .putExtra(AlarmClock.EXTRA_SKIP_UI, false);
+                // Package visibility can make resolveActivity return null even when
+                // Android has a default Clock handler. Start the public alarm intent
+                // directly and let Android report a genuine ActivityNotFoundException.
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                activity.startActivity(intent);
+                reply.accept("Android Clock opened with the alarm time. Review it and tap Save to confirm.");
+            } catch (android.content.ActivityNotFoundException e) { reply.accept("No compatible Clock app is available to set the alarm."); }
+            catch (Exception e) { reply.accept("Could not open the Clock alarm form: " + e.getClass().getSimpleName()); }
+            return true;
+        }
 
         Matcher event = Pattern.compile("(?i)^(?:add|create|schedule) (?:a )?(?:calendar )?(?:event|appointment|meeting) (?:called |named )?(.+)$").matcher(command);
         if (event.matches()) {

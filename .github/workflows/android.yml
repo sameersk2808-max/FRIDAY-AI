@@ -1,8 +1,10 @@
-name: Build Android APK
+name: Build Android APK # includes current feature-branch changes
 on:
   push:
-    branches: [main]
+    branches: [main, joyride-missing-features]
   workflow_dispatch:
+  pull_request:
+    branches: [main, joyride-missing-features]
 concurrency:
   group: friday-build-${{ github.ref }}
   cancel-in-progress: true
@@ -45,9 +47,82 @@ jobs:
           test -s app/src/main/assets/friday-kws/joiner-epoch-13-avg-2-chunk-16-left-64.int8.onnx
           test -s app/src/main/assets/friday-kws/tokens.txt
           test -s app/src/main/assets/friday-kws/keywords.txt
-      - run: gradle clean assembleDebug --stacktrace
-      - name: Publish APK release
+      - name: Check release signing configuration
+        id: signing
+        env:
+          KEYSTORE_B64: ${{ secrets.FRIDAY_KEYSTORE_B64 }}
+          STORE_PASS: ${{ secrets.FRIDAY_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.FRIDAY_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.FRIDAY_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ] && [ -n "$STORE_PASS" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASS" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "Release signing secrets missing; building debug APK only."
+          fi
+      - name: Decode release signing key
+        if: steps.signing.outputs.ready == 'true'
+        env:
+          KEYSTORE_B64: ${{ secrets.FRIDAY_KEYSTORE_B64 }}
+        run: |
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/friday-release.jks"
+          echo "FRIDAY_KEYSTORE_PATH=$RUNNER_TEMP/friday-release.jks" >> "$GITHUB_ENV"
+      - name: Read signing certificate fingerprint
+        id: verify-signing
+        if: steps.signing.outputs.ready == 'true'
+        continue-on-error: true
+        env:
+          STORE_PASS: ${{ secrets.FRIDAY_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.FRIDAY_KEY_ALIAS }}
+        run: |
+          keytool -exportcert -keystore "$FRIDAY_KEYSTORE_PATH" -storepass "$STORE_PASS" -alias "$KEY_ALIAS" -file "$RUNNER_TEMP/friday-cert.der"
+          CERT_SHA=$(sha256sum "$RUNNER_TEMP/friday-cert.der" | cut -d' ' -f1)
+          echo "FRIDAY_SIGNING_CERT_SHA256=$CERT_SHA" >> "$GITHUB_ENV"
+      - name: Build debug APK for pull requests
+        if: ${{ always() && (github.event_name == 'pull_request' || steps.signing.outputs.ready != 'true' || steps.verify-signing.outcome != 'success') }}
+        run: gradle clean :app:assembleDebug --stacktrace
+      - name: Build signed release APK
+        if: steps.signing.outputs.ready == 'true' && steps.verify-signing.outcome == 'success'
+        env:
+          FRIDAY_VERSION_CODE: ${{ github.run_number }}
+          FRIDAY_VERSION_NAME: "0.1.${{ github.run_number }}"
+          FRIDAY_KEYSTORE_PASSWORD: ${{ secrets.FRIDAY_KEYSTORE_PASSWORD }}
+          FRIDAY_KEY_ALIAS: ${{ secrets.FRIDAY_KEY_ALIAS }}
+          FRIDAY_KEY_PASSWORD: ${{ secrets.FRIDAY_KEY_PASSWORD }}
+        run: gradle clean :app:assembleRelease --stacktrace
+      - name: Create verified update manifest
+        if: steps.signing.outputs.ready == 'true' && steps.verify-signing.outcome == 'success'
+        env:
+          VERSION_CODE: ${{ github.run_number }}
+          VERSION_NAME: "0.1.${{ github.run_number }}"
+        run: |
+          APK="app/build/outputs/apk/release/app-release.apk"
+          test -s "$APK"
+          APK_SHA=$(sha256sum "$APK" | cut -d' ' -f1)
+          cat > update-manifest.json <<EOF
+          {
+            "package_name": "com.friday.ai",
+            "version_code": $VERSION_CODE,
+            "version_name": "$VERSION_NAME",
+            "apk_asset": "friday-release.apk",
+            "sha256": "$APK_SHA",
+            "signing_certificate_sha256": "$FRIDAY_SIGNING_CERT_SHA256"
+          }
+          EOF
+          cat update-manifest.json
+      - name: Publish signed APK release
+        if: steps.signing.outputs.ready == 'true' && steps.verify-signing.outcome == 'success'
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: debug-${{ github.run_id }}-${{ github.run_attempt }}
-        run: gh release create "$TAG" app/build/outputs/apk/debug/app-debug.apk --title "FRIDAY Debug ${{ github.run_number }}" --notes "Development APK. Offline Hey FRIDAY wake-word engine included." --prerelease
+          TAG: release-${{ github.run_number }}-${{ github.run_attempt }}
+        run: gh release create "$TAG" app/build/outputs/apk/release/app-release.apk#friday-release.apk update-manifest.json --title "FRIDAY ${{ github.run_number }}" --notes "Signed FRIDAY release. Update manifest includes APK SHA-256 and signing certificate fingerprint." --latest
+
+      - name: Upload APK for device testing
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: friday-apk-${{ github.run_number }}
+          path: app/build/outputs/apk/**/*.apk
+          if-no-files-found: warn
+          retention-days: 7

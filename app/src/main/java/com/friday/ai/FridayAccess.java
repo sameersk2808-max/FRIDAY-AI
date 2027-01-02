@@ -25,7 +25,7 @@ public class FridayAccess extends AccessibilityService {
   String e=android.net.Uri.encode(term);android.content.Intent i;
   if(app.equals("youtube"))i=new android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse("https://www.youtube.com/results?search_query="+e)).setPackage("com.google.android.youtube");
   else if(app.equals("chrome"))i=new android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse("https://www.google.com/search?q="+e)).setPackage("com.android.chrome");
-  else if(app.equals("spotify"))i=new android.content.Intent(android.content.Intent.ACTION_SEARCH).setPackage("com.spotify.music").putExtra(android.app.SearchManager.QUERY,term);
+  else if(app.equals("spotify"))i=new android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse("spotify:search:"+e)).setPackage("com.spotify.music");
   else if(app.equals("playstore"))i=new android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse("market://search?q="+e)).setPackage("com.android.vending");
   else i=new android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse("geo:0,0?q="+e)).setPackage("com.google.android.apps.maps");
   try{ctx.startActivity(i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));reply.accept("Searching "+app);service.openFirst(app,term,rank,ok->{reply.accept(service.diagnosticSummary);});}catch(Exception ex){reply.accept("Search unavailable in "+app);}
@@ -352,6 +352,25 @@ private void collectCandidates(AccessibilityNodeInfo root,String app,java.util.L
   if(ok){reply.accept("Text entered.");return true;}
   reply.accept("This app does not allow FRIDAY to insert text here.");return false;
  }
+ public String readVisibleText(String expectedPackage,int maxChars){
+  AccessibilityNodeInfo root=getRootInActiveWindow();
+  if(root==null||root.getPackageName()==null||!expectedPackage.contentEquals(root.getPackageName()))return "";
+  StringBuilder out=new StringBuilder();
+  java.util.ArrayList<AccessibilityNodeInfo> nodes=new java.util.ArrayList<>();
+  collect(root,nodes,0);
+  java.util.HashSet<String> seen=new java.util.HashSet<>();
+  for(AccessibilityNodeInfo n:nodes){
+   if(!n.isVisibleToUser())continue;
+   CharSequence value=n.getText();if(value==null||value.length()==0)value=n.getContentDescription();
+   if(value==null)continue;
+   String s=value.toString().replaceAll("\\s+"," ").trim();
+   if(s.length()<2||!seen.add(s))continue;
+   if(out.length()>0)out.append("\\n");
+   if(out.length()+s.length()>maxChars){out.append(s,0,Math.max(0,maxChars-out.length()));break;}
+   out.append(s);
+  }
+  return out.toString();
+ }
  public void onServiceConnected(){super.onServiceConnected();android.accessibilityservice.AccessibilityServiceInfo info=getServiceInfo();info.flags|=android.accessibilityservice.AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS;setServiceInfo(info);active=this;} public void onAccessibilityEvent(AccessibilityEvent e){} public void onInterrupt(){generation++;handler.removeCallbacksAndMessages(null);} public void onDestroy(){generation++;handler.removeCallbacksAndMessages(null);if(active==this)active=null;super.onDestroy();}
 
  public boolean socialGesture(String expectedPackage,String direction){
@@ -386,6 +405,33 @@ private void collectCandidates(AccessibilityNodeInfo root,String app,java.util.L
   }
   if(matches.size()!=1)return false;
   return matches.get(0).performAction(AccessibilityNodeInfo.ACTION_CLICK);
+ }
+ public void copyFirstInstagramReelLink(java.util.function.Consumer<String> reply){
+  final int token=++generation;final long deadline=android.os.SystemClock.uptimeMillis()+25000L;
+  handler.postDelayed(new Runnable(){int stage=0;boolean clickedReel=false;public void run(){
+   if(token!=generation)return;
+   AccessibilityNodeInfo root=getRootInActiveWindow();
+   if(root==null||root.getPackageName()==null||!"com.instagram.android".contentEquals(root.getPackageName())){
+    if(android.os.SystemClock.uptimeMillis()>=deadline){reply.accept("Instagram screen not available. No link copied.");return;}
+    handler.postDelayed(this,500);return;
+   }
+   java.util.ArrayList<AccessibilityNodeInfo> nodes=new java.util.ArrayList<>();collect(root,nodes,0);
+   if(stage==0){
+    java.util.ArrayList<AccessibilityNodeInfo> reels=new java.util.ArrayList<>();
+    for(AccessibilityNodeInfo n:nodes){if(!n.isVisibleToUser()||!n.isEnabled())continue;String label=(String.valueOf(n.getContentDescription())+" "+String.valueOf(n.getText())).toLowerCase(java.util.Locale.ROOT);if(!label.matches("(?s).*\\breel\\b.*"))continue;AccessibilityNodeInfo target=n;for(int d=0;d<5&&target!=null&&!target.isClickable();d++)target=target.getParent();if(target!=null&&target.isClickable()&&target.isVisibleToUser()&&!reels.contains(target))reels.add(target);}
+    if(!reels.isEmpty()){java.util.Collections.sort(reels,(x,y)->{android.graphics.Rect bx=new android.graphics.Rect(),by=new android.graphics.Rect();x.getBoundsInScreen(bx);y.getBoundsInScreen(by);return Integer.compare(bx.top,by.top);});if(reels.size()==1||reels.size()>1){clickedReel=reels.get(0).performAction(AccessibilityNodeInfo.ACTION_CLICK);if(clickedReel)stage=1;}}
+   }else if(stage==1){
+    java.util.ArrayList<AccessibilityNodeInfo> share=new java.util.ArrayList<>();
+    for(AccessibilityNodeInfo n:nodes){if(!n.isVisibleToUser()||!n.isEnabled())continue;String label=(String.valueOf(n.getContentDescription())+" "+String.valueOf(n.getText())).trim().toLowerCase(java.util.Locale.ROOT);if(label.equals("share")||label.equals("share reel")||label.equals("send")){AccessibilityNodeInfo target=n;for(int d=0;d<5&&target!=null&&!target.isClickable();d++)target=target.getParent();if(target!=null&&target.isClickable()&&target.isVisibleToUser()&&!share.contains(target))share.add(target);}}
+    if(share.size()==1&&share.get(0).performAction(AccessibilityNodeInfo.ACTION_CLICK))stage=2;
+   }else if(stage==2){
+    java.util.ArrayList<AccessibilityNodeInfo> copy=new java.util.ArrayList<>();
+    for(AccessibilityNodeInfo n:nodes){if(!n.isVisibleToUser()||!n.isEnabled())continue;String label=(String.valueOf(n.getContentDescription())+" "+String.valueOf(n.getText())).trim().toLowerCase(java.util.Locale.ROOT);if(label.equals("copy link")||label.equals("copy url")){AccessibilityNodeInfo target=n;for(int d=0;d<5&&target!=null&&!target.isClickable();d++)target=target.getParent();if(target!=null&&target.isClickable()&&target.isVisibleToUser()&&!copy.contains(target))copy.add(target);}}
+    if(copy.size()==1&&copy.get(0).performAction(AccessibilityNodeInfo.ACTION_CLICK)){stage=3;handler.postDelayed(()->{if(token!=generation)return;try{android.content.ClipboardManager cm=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);android.content.ClipData clip=cm==null?null:cm.getPrimaryClip();String value=clip!=null&&clip.getItemCount()>0?String.valueOf(clip.getItemAt(0).coerceToText(FridayAccess.this)):"";if(value.matches("(?i)^https?://(?:www\\.)?instagram\\.com/(?:reel|reels)/.+"))reply.accept("First visible Reel link copied and verified in clipboard.");else reply.accept("Instagram's Copy link option was selected, but clipboard verification failed. Check the clipboard; no link was confirmed.");}catch(Exception e){reply.accept("Copy link was selected, but FRIDAY could not verify the clipboard.");}},700);return;}
+   }
+   if(android.os.SystemClock.uptimeMillis()>=deadline){reply.accept(stage==0?"Could not identify a visible Reel safely. No link copied.":stage==1?"Reel opened, but its Share control was not uniquely identified. No link copied.": "Share menu opened, but Copy link was not uniquely identified. No link copied.");return;}
+   handler.postDelayed(this,450);
+  }},900);
  }
  public boolean control(String q){
   String v=q==null?"":q.toLowerCase(java.util.Locale.ROOT).trim().replaceAll("\\s+"," ");

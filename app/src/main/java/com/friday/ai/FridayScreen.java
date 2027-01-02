@@ -97,8 +97,82 @@ public final class FridayScreen {
   }
   swipeScroll(a,forward,pkg,before,reply);
  }
+
+ static void drag(String from,String to,Consumer<String> reply){
+  FridayAccess a=FridayAccess.active;if(a==null){reply.accept("Enable FRIDAY Accessibility first.");return;}
+  AccessibilityNodeInfo root=a.getRootInActiveWindow();if(root==null||self(root)){reply.accept("No external app screen available.");return;}
+  List<AccessibilityNodeInfo> nodes=new ArrayList<>();walk(root,nodes,0);List<AccessibilityNodeInfo> src=new ArrayList<>(),dst=new ArrayList<>();
+  for(AccessibilityNodeInfo n:nodes)if(usable(n)){String label=norm(label(n));if(label.equals(norm(from)))src.add(n);if(label.equals(norm(to)))dst.add(n);}
+  if(src.size()!=1||dst.size()!=1){reply.accept("Drag source or destination is not unique; no gesture sent.");return;}
+  Rect x=new Rect(),y=new Rect();src.get(0).getBoundsInScreen(x);dst.get(0).getBoundsInScreen(y);
+  if(x.isEmpty()||y.isEmpty()||x.equals(y)){reply.accept("Invalid drag bounds; no gesture sent.");return;}
+  Path p=new Path();p.moveTo(x.exactCenterX(),x.exactCenterY());p.lineTo(x.exactCenterX(),x.exactCenterY()+8);p.lineTo(y.exactCenterX(),y.exactCenterY());
+  boolean ok=a.dispatchGesture(new GestureDescription.Builder().addStroke(new GestureDescription.StrokeDescription(p,0,650)).build(),new AccessibilityService.GestureResultCallback(){public void onCompleted(GestureDescription g){reply.accept("Drag gesture completed; verify the item moved in the app.");}public void onCancelled(GestureDescription g){reply.accept("Drag gesture cancelled.");}},h);
+  if(!ok)reply.accept("Android rejected the drag gesture.");
+ }
+
+
+ static boolean focusNavigate(String direction,Consumer<String> reply){
+  FridayAccess a=FridayAccess.active;if(a==null){reply.accept("Enable FRIDAY Accessibility first.");return true;}
+  AccessibilityNodeInfo root=a.getRootInActiveWindow();if(root==null||self(root)){reply.accept("No external app screen available.");return true;}
+  List<AccessibilityNodeInfo> all=new ArrayList<>();walk(root,all,0);List<AccessibilityNodeInfo> nodes=new ArrayList<>();
+  for(AccessibilityNodeInfo n:all)if(usable(n)&&n.isFocusable()){Rect b=new Rect();n.getBoundsInScreen(b);if(!b.isEmpty())nodes.add(n);}
+  if(nodes.isEmpty()){reply.accept("No visible focusable controls on this screen.");return true;}
+  nodes.sort((x,y)->{Rect a1=new Rect(),b1=new Rect();x.getBoundsInScreen(a1);y.getBoundsInScreen(b1);int d=Integer.compare(a1.centerY(),b1.centerY());return d!=0?d:Integer.compare(a1.centerX(),b1.centerX());});
+  AccessibilityNodeInfo current=root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);if(current==null)current=root.findFocus(AccessibilityNodeInfo.FOCUS_ACCESSIBILITY);
+  int index=-1;for(int i=0;i<nodes.size();i++)if(current!=null&&nodes.get(i).equals(current)){index=i;break;}
+  AccessibilityNodeInfo target=null;
+  if(direction.equals("next"))target=nodes.get(index<0?0:Math.min(nodes.size()-1,index+1));
+  else if(direction.equals("previous"))target=nodes.get(index<0?nodes.size()-1:Math.max(0,index-1));
+  else if(current!=null){Rect cb=new Rect();current.getBoundsInScreen(cb);double best=Double.MAX_VALUE;
+   for(AccessibilityNodeInfo n:nodes){if(n.equals(current))continue;Rect b=new Rect();n.getBoundsInScreen(b);int dx=b.centerX()-cb.centerX(),dy=b.centerY()-cb.centerY();boolean eligible=direction.equals("left")?dx<0:direction.equals("right")?dx>0:direction.equals("up")?dy<0:dy>0;if(!eligible)continue;double score=Math.hypot(dx,dy)+Math.abs(direction.equals("left")||direction.equals("right")?dy:dx)*1.4;if(score<best){best=score;target=n;}}
+  }else target=nodes.get(0);
+  if(target==null){reply.accept("No focusable control in that direction.");return true;}
+  boolean ok=target.performAction(AccessibilityNodeInfo.ACTION_FOCUS);if(!ok)ok=target.performAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS);
+  reply.accept(ok?"Focus moved "+direction+".":"Android rejected the focus navigation.");return true;
+ }
  static boolean route(String command,Consumer<String> reply){
   String q=command.trim().replaceAll("\\s+"," ");
+  java.util.regex.Matcher sessionStart=java.util.regex.Pattern.compile("(?i)^start screen session(?: for (10|30|60) minutes?)?$").matcher(q);
+  if(sessionStart.matches()){MainActivity a=MainActivity.current;if(a==null){reply.accept("Open FRIDAY to start a screen session.");return true;}if(FridayVision.active){reply.accept("A screen session is already active.");return true;}int mins=sessionStart.group(1)==null?30:Integer.parseInt(sessionStart.group(1));FridayVision.requestedDurationMs=mins*60L*1000L;a.toggleVision();reply.accept("Requesting screen permission for a "+mins+" minute session.");return true;}
+  if(q.matches("(?i)^pause screen session$|^resume screen session$|^stop screen session$")){
+   if(!FridayVision.active){reply.accept("No screen session is active.");return true;}String action=q.toLowerCase(Locale.ROOT).startsWith("pause")?"pause":q.toLowerCase(Locale.ROOT).startsWith("resume")?"resume":"stop";MainActivity a=MainActivity.current;if(a!=null){a.startService(new android.content.Intent(a,FridayVision.class).setAction(action));if(action.equals("stop"))a.setScreenKeepAwake(false);}if(action.equals("stop"))FridayVision.requestedDurationMs=0;reply.accept("Screen session "+action+" requested.");return true;
+  }
+  if(q.matches("(?i)^mute (?:the )?microphone$|^mute mic$|^unmute (?:the )?microphone$|^unmute mic$")){
+   if(!FridayVoice.active){reply.accept("FRIDAY voice service is not active.");return true;}boolean mute=q.toLowerCase(Locale.ROOT).startsWith("mute");MainActivity a=MainActivity.current;if(a!=null)a.startService(new android.content.Intent(a,FridayVoice.class).setAction(mute?FridayVoice.MUTE:FridayVoice.UNMUTE));reply.accept(mute?"Microphone muted.":"Microphone unmuted.");return true;
+  }
+  if(q.matches("(?i)^(keep screen awake|prevent screen sleep)$")){if(FridayVision.active){reply.accept("Screen session already keeps the display awake across apps.");}else reply.accept("Start a screen session to keep the display awake while using other apps.");return true;}
+  if(q.matches("(?i)^(allow screen sleep|stop keeping screen awake)$")){MainActivity a=MainActivity.current;if(a!=null)a.setScreenKeepAwake(false);reply.accept("Normal screen timeout restored.");return true;}
+  if(q.matches("(?i)^(analyze screen with ai|ask ai about (the )?screen|what is happening on (the )?screen)$")){FridayVision.analyzeLatest(reply);return true;}
+  if(q.matches("(?i)^(clear|delete) saved screen frame$")){MainActivity a=MainActivity.current;boolean ok=a!=null&&FridayVision.clearSavedFrame(a);reply.accept(ok?"Saved screen frame deleted from this device.":"Could not delete the saved screen frame.");return true;}
+  if(q.matches("(?i)^(tab|next field|focus next|next control)$"))return focusNavigate("next",reply);
+  if(q.matches("(?i)^(shift tab|previous field|focus previous|previous control)$"))return focusNavigate("previous",reply);
+  if(q.matches("(?i)^arrow (up|down|left|right)$"))return focusNavigate(q.substring(6),reply);
+  if(q.matches("(?i)^press enter$|^hit enter$")){FridayAccess a=FridayAccess.active;AccessibilityNodeInfo root=a==null?null:a.getRootInActiveWindow();AccessibilityNodeInfo field=root==null?null:root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);boolean ok=field!=null&&field.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.getId());reply.accept(ok?"Enter key action sent.":"No focused field accepted Enter.");return true;}
+  if(q.matches("(?i)^(show|enable|turn on) (ai )?(screen )?(annotations|labels)$|^annotate (the )?(screen|this screen)$")){
+   FridayAccess a=FridayAccess.active;
+   if(a==null){reply.accept("Enable FRIDAY Accessibility first.");return true;}
+   FridayScreenOverlay.showAnnotations(a);reply.accept("Local screen annotations shown for visible buttons and input fields.");return true;
+  }
+  if(q.matches("(?i)^(hide|clear|turn off) (screen )?(annotations|labels)$|^hide annotations$")){
+   FridayScreenOverlay.hide();reply.accept("Screen annotations hidden.");return true;
+  }
+  java.util.regex.Matcher cursor=java.util.regex.Pattern.compile("(?i)^(?:move (?:the )?(?:ai )?cursor to|point (?:the )?cursor at|highlight) (.+)$").matcher(q);
+  if(cursor.matches()){
+   FridayAccess a=FridayAccess.active;
+   if(a==null){reply.accept("Enable FRIDAY Accessibility first.");return true;}
+   boolean ok=FridayScreenOverlay.moveCursorTo(a,cursor.group(1).trim());
+   reply.accept(ok?"AI cursor moved to the unique matching screen element.":"Cursor target was not unique or visible; no action taken.");return true;
+  }
+
+  java.util.regex.Matcher arrow=java.util.regex.Pattern.compile("(?i)^draw arrow from (.+?) to (.+)$").matcher(q);
+  if(arrow.matches()){FridayAccess a=FridayAccess.active;if(a==null){reply.accept("Enable FRIDAY Accessibility first.");return true;}boolean ok=FridayScreenOverlay.arrowBetween(a,arrow.group(1).trim(),arrow.group(2).trim());reply.accept(ok?"Arrow annotation drawn.":"Arrow targets were not unique or visible.");return true;}
+  java.util.regex.Matcher circle=java.util.regex.Pattern.compile("(?i)^(?:draw )?circle around (.+)$").matcher(q);
+  if(circle.matches()){FridayAccess a=FridayAccess.active;if(a==null){reply.accept("Enable FRIDAY Accessibility first.");return true;}boolean ok=FridayScreenOverlay.circleAround(a,circle.group(1).trim());reply.accept(ok?"Circle annotation drawn.":"Circle target was not unique or visible.");return true;}
+  if(q.matches("(?i)^(clear|erase) (screen )?(drawings|annotations)$")){FridayScreenOverlay.clearMarks();reply.accept("Drawing annotations cleared.");return true;}
+  java.util.regex.Matcher dragMatch=java.util.regex.Pattern.compile("(?i)^drag (.+?) to (.+)$").matcher(q);
+  if(dragMatch.matches()){drag(dragMatch.group(1).trim(),dragMatch.group(2).trim(),reply);return true;}
+
   if(q.matches("(?i)^(describe (the )?(screen|this screen)|what is on (my |the )?screen|read (the |my )?screen)$")){describe(reply);return true;}
   if(q.matches("(?i)^(back|go back|home|go home|open notifications|show notifications|open quick settings|show quick settings|open recent apps|show recent apps)$")){
    FridayAccess a=FridayAccess.active;
