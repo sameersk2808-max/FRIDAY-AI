@@ -12,6 +12,7 @@ public final class FridayAgent {
         if (command == null || command.trim().isEmpty()) return false;
         String q = command.trim().toLowerCase(Locale.ROOT);
 
+        if (FridaySelfDevelopment.handle(context, command, reply)) return true;
         if (FridayAgentBrain.handleControl(command, reply)) return true;
         if (FridayCommands.handle(context, command, reply)) return true;
 
@@ -28,6 +29,7 @@ public final class FridayAgent {
             return true;
         }
 
-        return FridayAccess.executeRankedSearch(context, command, reply);
+        if (FridayAccess.executeRankedSearch(context, command, reply)) return true;
+        return FridaySelfDevelopment.captureGap(context, command, reply);
     }
 }
