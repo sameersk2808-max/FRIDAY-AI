@@ -99,6 +99,14 @@ final class FridayTaskRunner {
     report.append("   After: ").append(now.summary()).append("\n");
     report.append("   Screen tree: ").append(changed?"changed":"no observable change").append("; settle wait ")
       .append(android.os.SystemClock.uptimeMillis()-started).append(" ms.\n");
+    String completedStep=steps.get(Math.max(0,index[0]-1)).toLowerCase(Locale.ROOT);
+    boolean needsVisibleChange=completedStep.matches("^(open|launch|search|find) .+") ||
+      completedStep.matches("^open .+ and search .+");
+    if(needsVisibleChange&&!changed){
+     report.append("   Verification failed: expected a visible screen or accessibility-tree change. Later steps were not run.\n");
+     reply.accept(report.toString());
+     return;
+    }
     runNext(context,steps,index,report,reply);
     return;
    }
