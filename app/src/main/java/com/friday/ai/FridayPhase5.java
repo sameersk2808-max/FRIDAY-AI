@@ -68,6 +68,14 @@ final class FridayPhase5 {
   if (plannedImage.matches()) {
    String term = plannedImage.group(1).trim();
    if (term.isEmpty()) { reply.accept("Tell me what image to search for."); return true; }
+   Uri imageSearchUri = Uri.parse(GOOGLE_IMAGES + Uri.encode(term));
+   try {
+    context.startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW, imageSearchUri)
+      .setPackage("com.android.chrome").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));
+   } catch (Exception chromeMissing) {
+    try { context.startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW, imageSearchUri)
+      .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Exception ignored) {}
+   }
    new Thread(() -> {
     String imageUrl = findFirstImage(term);
     if (imageUrl == null) {
