@@ -87,9 +87,13 @@ final class FridayPhase5 {
   }
 
   // Natural compound requests can be planned without requiring an "Agent" prefix.
-  boolean compound = low.matches(".*\\b(then|after that|and then|next)\\b.*") ||
+  // Auto-plan clearly compound natural-language commands even when they are short.
+  // Examples: "open chrome and search cats", "open youtube and search Devara".
+  boolean appAndSearch = low.matches("^(?:please\\s+)?(?:open|launch)\\s+(?:chrome|youtube|google|spotify|play store|maps)\\s+and\\s+search(?:\\s+for)?\\s+.{1,180}$");
+  boolean compound = appAndSearch ||
+    low.matches(".*\\b(then|after that|and then|next)\\b.*") ||
     (low.matches(".*\\b(open|launch|search|find|scroll|go|switch)\\b.*") &&
-     low.matches(".*\\b(and|after)\\b.*") && low.length() > 35);
+     low.matches(".*\\b(and|after)\\b.*") && low.length() > 28);
   if (compound) {
    FridayAgentBrain.plan(context, q, reply);
    return true;
