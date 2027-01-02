@@ -62,7 +62,7 @@ public final class FridayRemoteShare extends Service {
             public void onIceConnectionChange(PeerConnection.IceConnectionState s){if(s==PeerConnection.IceConnectionState.FAILED||s==PeerConnection.IceConnectionState.CLOSED)stopSelf();}
             public void onIceConnectionReceivingChange(boolean b){}
             public void onIceGatheringChange(PeerConnection.IceGatheringState s){}
-            public void onIceCandidate(IceCandidate c){send(json("type","ice","candidate",new JSONObject().put("sdpMid",c.sdpMid).put("sdpMLineIndex",c.sdpMLineIndex).put("candidate",c.sdp)));}
+            public void onIceCandidate(IceCandidate c){JSONObject v=new JSONObject();try{v.put("sdpMid",c.sdpMid);v.put("sdpMLineIndex",c.sdpMLineIndex);v.put("candidate",c.sdp);}catch(Exception ignored){}send(json("type","ice","candidate",v));}
             public void onIceCandidatesRemoved(IceCandidate[] c){}
             public void onAddStream(MediaStream s){}
             public void onRemoveStream(MediaStream s){}
@@ -93,7 +93,7 @@ public final class FridayRemoteShare extends Service {
     private void createOffer(){
         peer.createOffer(new SdpObserver(){
             public void onCreateSuccess(SessionDescription s){peer.setLocalDescription(new SdpObserver(){
-                public void onSetSuccess(){send(json("type","offer","sdp",new JSONObject().put("type",s.type.canonicalForm()).put("sdp",s.description)));}
+                public void onSetSuccess(){JSONObject body=new JSONObject();try{body.put("type",s.type.canonicalForm());body.put("sdp",s.description);}catch(Exception ignored){}send(json("type","offer","sdp",body));}
                 public void onSetFailure(String e){report("Could not set local WebRTC description.");stopSelf();}
                 public void onCreateSuccess(SessionDescription x){} public void onCreateFailure(String e){}
             },s);}
