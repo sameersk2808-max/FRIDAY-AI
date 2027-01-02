@@ -10,3 +10,10 @@ BASE_BRANCH = "joyride-missing-features"
 
 # Configure these as encrypted Worker secrets, never in this file:
 # FRIDAY_SERVICE_TOKEN, GITHUB_TOKEN, LLM_API_KEY, LLM_BASE_URL, LLM_MODEL
+
+# Create a KV namespace, then replace the placeholder id before deployment.
+[[kv_namespaces]]
+binding = "PAIRING_STORE"
+id = "REPLACE_WITH_CLOUDFLARE_KV_NAMESPACE_ID"
+
+# Configure FRIDAY_ADMIN_TOKEN as an encrypted Worker secret.
