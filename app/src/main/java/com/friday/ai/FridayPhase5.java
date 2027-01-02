@@ -204,11 +204,11 @@ final class FridayPhase5 {
      .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
      .setDestinationInExternalPublicDir(Environment.DIRECTORY_PICTURES, "FRIDAY/" + name);
    long downloadId = manager.enqueue(request);
-   verifyDownload(manager, downloadId, title, SystemClock.uptimeMillis(), reply);
+   verifyDownload(context, manager, downloadId, title, SystemClock.uptimeMillis(), reply);
   } catch (Exception e) { reply.accept("Could not start the image download. The result may block direct downloads."); }
  }
 
- private static void verifyDownload(DownloadManager manager, long id, String title,
+ private static void verifyDownload(Context context, DownloadManager manager, long id, String title,
                                    long started, Consumer<String> reply) {
   MAIN.postDelayed(() -> {
    Cursor cursor = null;
@@ -249,7 +249,7 @@ final class FridayPhase5 {
    if (android.os.SystemClock.uptimeMillis() - started >= DOWNLOAD_TIMEOUT_MS) {
     reply.accept("Image download is still pending after 90 seconds. Check the Android download notification.");
    } else {
-    verifyDownload(manager, id, title, started, reply);
+    verifyDownload(context, manager, id, title, started, reply);
    }
   }, 1000L);
  }
