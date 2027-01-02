@@ -18,6 +18,7 @@ public final class FridaySocial {
   if(m.matches()){openInstagramSearch(activity,m.group(1).trim(),reply);return true;}
   m=java.util.regex.Pattern.compile("(?i)^(?:open instagram profile|open profile on instagram) @?([a-z0-9._]{1,30})$").matcher(q);
   if(m.matches()){openUrl(activity,"https://www.instagram.com/"+m.group(1)+"/","com.instagram.android",reply,"Instagram profile opened. Review it in Instagram.");return true;}
+  if(lower.matches("^(?:open|launch|start) instagram and (?:copy|get) (?:the )?(?:first|1st) reel (?:link|url)$")||lower.matches("^(?:copy|get) (?:the )?(?:first|1st) instagram reel (?:link|url)$")){launch(activity,"com.instagram.android","Instagram",x->{reply.accept("Instagram opened. FRIDAY is looking for the first visible Reel and its Copy link option.");FridayAccess service=FridayAccess.active;if(service==null){reply.accept("Enable FRIDAY Accessibility. The Reel link was not copied.");return;}service.copyFirstInstagramReelLink(reply);});return true;}
   if(lower.matches("^(open|launch|start) instagram$")){launch(activity,"com.instagram.android","Instagram",reply);return true;}
   if(lower.matches("^(open|launch|start) youtube$")){launch(activity,"com.google.android.youtube","YouTube",reply);return true;}
   if(lower.matches("^(next reel|next instagram reel|scroll to next reel)$")){gesture("com.instagram.android","next",reply,"Moving to the next Reel.","Could not control the current Instagram screen. Keep a Reel open and enable FRIDAY Accessibility.");return true;}
