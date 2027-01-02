@@ -18,6 +18,8 @@ public final class FridayDailyTools {
         String command = raw.trim();
         String lower = command.toLowerCase(Locale.ROOT).replaceAll("\\s+", " ");
 
+        if (FridayProactiveIntuition.route(activity, command, reply)) return true;
+
         Matcher alarm = Pattern.compile("(?i)^(?:set|create) (?:an? )?alarm (?:at )?(\\d{1,2})(?::(\\d{2}))?\\s*(am|pm)?$").matcher(command);
         if (alarm.matches()) {
             int hour = Integer.parseInt(alarm.group(1));
