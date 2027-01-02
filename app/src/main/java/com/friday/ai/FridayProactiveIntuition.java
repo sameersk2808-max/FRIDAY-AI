@@ -32,7 +32,7 @@ public final class FridayProactiveIntuition {
             reply.accept("Proactive Intuition paused. Your saved tasks and existing reminders are unchanged.");
             return true;
         }
-        if (command.matches("(check|review|analyse|analyze) (my )?(saved )?(schedule|tasks)|what should i focus on|what is next|what's next|any schedule conflicts")) {
+        if (command.matches("(check|review|analyse|analyze) (my )?(saved )?(schedule|tasks)|what should i focus on|what is next|what's next|any schedule conflicts|schedule check cheyyi|next enti|na tasks check cheyyi")) {
             if (!isEnabled(context)) {
                 reply.accept("Proactive Intuition is off. Say 'enable proactive intuition' to review your saved schedule.");
             } else {
