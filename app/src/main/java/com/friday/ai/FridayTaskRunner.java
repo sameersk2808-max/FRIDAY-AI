@@ -104,6 +104,7 @@ final class FridayTaskRunner {
     String completedStep=steps.get(Math.max(0,index[0]-1)).toLowerCase(Locale.ROOT);
     boolean needsVisibleChange=completedStep.matches("^(open|launch|search|find) .+") ||
       completedStep.matches("^open .+ and search .+");
+    if (completedStep.matches("^search images for .+ and download first image$")) needsVisibleChange=false;
     if(needsVisibleChange&&!changed){
      report.append("   Verification failed: expected a visible screen or accessibility-tree change. Later steps were not run.\n");
      reply.accept(report.toString());
