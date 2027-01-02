@@ -69,7 +69,9 @@ jobs:
           echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/friday-release.jks"
           echo "FRIDAY_KEYSTORE_PATH=$RUNNER_TEMP/friday-release.jks" >> "$GITHUB_ENV"
       - name: Read signing certificate fingerprint
+        id: verify-signing
         if: steps.signing.outputs.ready == 'true'
+        continue-on-error: true
         env:
           STORE_PASS: ${{ secrets.FRIDAY_KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.FRIDAY_KEY_ALIAS }}
@@ -78,10 +80,10 @@ jobs:
           CERT_SHA=$(sha256sum "$RUNNER_TEMP/friday-cert.der" | cut -d' ' -f1)
           echo "FRIDAY_SIGNING_CERT_SHA256=$CERT_SHA" >> "$GITHUB_ENV"
       - name: Build debug APK for pull requests
-        if: github.event_name == 'pull_request' || steps.signing.outputs.ready != 'true'
+        if: github.event_name == 'pull_request' || steps.signing.outputs.ready != 'true' || steps.verify-signing.outcome != 'success'
         run: gradle clean :app:assembleDebug --stacktrace
       - name: Build signed release APK
-        if: steps.signing.outputs.ready == 'true'
+        if: steps.signing.outputs.ready == 'true' && steps.verify-signing.outcome == 'success'
         env:
           FRIDAY_VERSION_CODE: ${{ github.run_number }}
           FRIDAY_VERSION_NAME: "0.1.${{ github.run_number }}"
@@ -90,7 +92,7 @@ jobs:
           FRIDAY_KEY_PASSWORD: ${{ secrets.FRIDAY_KEY_PASSWORD }}
         run: gradle clean :app:assembleRelease --stacktrace
       - name: Create verified update manifest
-        if: steps.signing.outputs.ready == 'true'
+        if: steps.signing.outputs.ready == 'true' && steps.verify-signing.outcome == 'success'
         env:
           VERSION_CODE: ${{ github.run_number }}
           VERSION_NAME: "0.1.${{ github.run_number }}"
@@ -110,7 +112,7 @@ jobs:
           EOF
           cat update-manifest.json
       - name: Publish signed APK release
-        if: steps.signing.outputs.ready == 'true'
+        if: steps.signing.outputs.ready == 'true' && steps.verify-signing.outcome == 'success'
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: release-${{ github.run_number }}-${{ github.run_attempt }}
