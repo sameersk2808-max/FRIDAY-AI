@@ -4,6 +4,9 @@ import android.app.DownloadManager;
 import android.content.Context;
 import android.net.Uri;
 import android.os.Environment;
+import android.os.Handler;
+import android.os.Looper;
+import android.database.Cursor;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
@@ -16,6 +19,8 @@ import java.util.regex.Pattern;
 
 /** Phase 5: automatic planning, image search, and first-result image downloads. */
 final class FridayPhase5 {
+ private static final Handler MAIN = new Handler(Looper.getMainLooper());
+ private static final long DOWNLOAD_TIMEOUT_MS = 90000L;
  private FridayPhase5() {}
  private static final String GOOGLE_IMAGES = "https://www.google.com/search?tbm=isch&q=";
 
@@ -172,9 +177,54 @@ final class FridayPhase5 {
      .setMimeType("image/" + (ext.equals(".jpg") ? "jpeg" : ext.substring(1)))
      .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
      .setDestinationInExternalPublicDir(Environment.DIRECTORY_PICTURES, "FRIDAY/" + name);
-   manager.enqueue(request);
-   reply.accept("First image download queued. Android will save it under Pictures/FRIDAY and show a notification.");
+   long downloadId = manager.enqueue(request);
+   reply.accept("Image download started. FRIDAY is checking Android's download result.");
+   verifyDownload(manager, downloadId, title, SystemClock.uptimeMillis(), reply);
   } catch (Exception e) { reply.accept("Could not start the image download. The result may block direct downloads."); }
+ }
+
+ private static void verifyDownload(DownloadManager manager, long id, String title,
+                                   long started, Consumer<String> reply) {
+  MAIN.postDelayed(() -> {
+   Cursor cursor = null;
+   try {
+    DownloadManager.Query query = new DownloadManager.Query().setFilterById(id);
+    cursor = manager.query(query);
+    if (cursor == null || !cursor.moveToFirst()) {
+     reply.accept("Download verification failed: Android no longer reports this download.");
+     return;
+    }
+    int status = cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS));
+    if (status == DownloadManager.STATUS_SUCCESSFUL) {
+     String mime = cursor.getString(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_MEDIA_TYPE));
+     String local = cursor.getString(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_LOCAL_URI));
+     long bytes = cursor.getLong(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES));
+     if (mime == null || !mime.toLowerCase(Locale.ROOT).startsWith("image/") ||
+         local == null || local.trim().isEmpty() || bytes <= 0) {
+      reply.accept("Download finished, but image-file verification failed. Check Pictures/FRIDAY before using it.");
+     } else {
+      reply.accept("Verified: image downloaded successfully to Pictures/FRIDAY (" + bytes +
+        " bytes). Open Gallery to review it before sharing.");
+     }
+     return;
+    }
+    if (status == DownloadManager.STATUS_FAILED) {
+     int reason = cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_REASON));
+     reply.accept("Image download failed. Android Download Manager reason code: " + reason + ".");
+     return;
+    }
+   } catch (Exception e) {
+    reply.accept("Could not verify the image download status.");
+    return;
+   } finally {
+    if (cursor != null) cursor.close();
+   }
+   if (android.os.SystemClock.uptimeMillis() - started >= DOWNLOAD_TIMEOUT_MS) {
+    reply.accept("Image download is still pending after 90 seconds. Check the Android download notification.");
+   } else {
+    verifyDownload(manager, id, title, started, reply);
+   }
+  }, 1000L);
  }
 
  private static String extension(String name) {
