@@ -24,6 +24,8 @@ public final class FridayRemoteShare extends Service {
     private VideoSource videoSource;
     private VideoTrack videoTrack;
     private boolean disposed;
+    private boolean remoteDescriptionSet;
+    private final List<IceCandidate> pendingRemoteIce = new ArrayList<>();
 
     @Override public int onStartCommand(Intent i,int flags,int id) {
         if (i == null || ACTION_STOP.equals(i.getAction())) { stopSelf(); return START_NOT_STICKY; }
@@ -107,12 +109,12 @@ public final class FridayRemoteShare extends Service {
             JSONObject m=new JSONObject(raw);String type=m.optString("type");
             if("answer".equals(type)){
                 JSONObject s=m.getJSONObject("sdp");
-                peer.setRemoteDescription(new SdpObserver(){public void onSetSuccess(){report("Live screen connected to remote viewer.");}
+                peer.setRemoteDescription(new SdpObserver(){public void onSetSuccess(){remoteDescriptionSet=true;for(IceCandidate candidate:pendingRemoteIce)peer.addIceCandidate(candidate);pendingRemoteIce.clear();report("Live screen connected to remote viewer.");}
                     public void onSetFailure(String e){stopSelf();} public void onCreateSuccess(SessionDescription d){} public void onCreateFailure(String e){}},
                     new SessionDescription(SessionDescription.Type.fromCanonicalForm(s.getString("type")),s.getString("sdp")));
             }else if("ice".equals(type)){
                 JSONObject c=m.getJSONObject("candidate");
-                peer.addIceCandidate(new IceCandidate(c.optString("sdpMid"),c.optInt("sdpMLineIndex"),c.getString("candidate")));
+                IceCandidate candidate=new IceCandidate(c.optString("sdpMid"),c.optInt("sdpMLineIndex"),c.getString("candidate"));if(remoteDescriptionSet)peer.addIceCandidate(candidate);else pendingRemoteIce.add(candidate);
             }else if("bye".equals(type)){report("Remote viewer disconnected; sharing stopped.");stopSelf();}
         }catch(Exception e){report("Invalid remote signaling message.");stopSelf();}
     }
@@ -124,7 +126,7 @@ public final class FridayRemoteShare extends Service {
     private void report(String s){MainActivity a=MainActivity.current;if(a!=null)a.runOnUiThread(()->a.reply(s));}
 
     @Override public void onDestroy(){
-        active=false;
+        active=false;remoteDescriptionSet=false;pendingRemoteIce.clear();
         if(!disposed){disposed=true;send(new JSONObjectSafe().bye());}
         if(socket!=null){socket.close(1000,"FRIDAY share stopped");socket=null;}
         if(capturer!=null){try{capturer.stopCapture();}catch(Exception ignored){}capturer.dispose();capturer=null;}
