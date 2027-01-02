@@ -22,9 +22,24 @@ export class Room {
     return new Response(null, {status:101, webSocket:client});
   }
 }
+const RECEIVER = `<!doctype html><html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>FRIDAY Remote Screen</title><style>body{font:16px system-ui;background:#101522;color:#edf4ff;margin:0;padding:24px;max-width:760px;margin:auto}video{width:100%;background:#05080d;border-radius:12px;margin-top:16px}#status{color:#9ecfff}</style><h2>FRIDAY Remote Screen</h2><p id="status">Waiting for FRIDAY…</p><video id="screen" autoplay playsinline controls></video><script>
+const q=new URLSearchParams(location.search),room=q.get("room"),token=q.get("token"),status=document.getElementById("status"),video=document.getElementById("screen");
+if(!/^[a-f0-9]{32}$/.test(room||"")||!/^[a-f0-9]{64}$/.test(token||"")){status.textContent="Invalid or missing private share link.";}
+else{
+ const ws=new WebSocket("wss://"+location.host+"/signal/"+room+"/"+token),pc=new RTCPeerConnection({iceServers:[{urls:"stun:stun.l.google.com:19302"}]});
+ pc.ontrack=e=>{video.srcObject=e.streams[0];status.textContent="Live screen connected";};
+ pc.onicecandidate=e=>{if(e.candidate&&ws.readyState===1)ws.send(JSON.stringify({type:"ice",candidate:e.candidate}));};
+ pc.onconnectionstatechange=()=>{status.textContent="WebRTC: "+pc.connectionState;};
+ ws.onopen=()=>status.textContent="Secure relay connected; waiting for phone…";
+ ws.onmessage=async e=>{const m=JSON.parse(e.data);if(m.type==="offer"){await pc.setRemoteDescription(m.sdp);const a=await pc.createAnswer();await pc.setLocalDescription(a);ws.send(JSON.stringify({type:"answer",sdp:pc.localDescription}));}if(m.type==="ice"&&m.candidate)try{await pc.addIceCandidate(m.candidate);}catch(_){}if(m.type==="bye")status.textContent="FRIDAY ended sharing.";};
+ ws.onerror=()=>status.textContent="Relay connection failed";ws.onclose=()=>status.textContent="Relay disconnected";
+}
+</script></html>`;
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (request.method === "GET" && url.pathname === "/")
+      return new Response(RECEIVER, {headers:{"content-type":"text/html; charset=utf-8","cache-control":"no-store"}});
     if (request.method !== "GET" || !url.pathname.startsWith("/signal/"))
       return new Response("FRIDAY signaling endpoint", {headers:{"content-type":"text/plain"}});
     const parts = url.pathname.split("/").filter(Boolean);
