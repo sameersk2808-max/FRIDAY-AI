@@ -46,7 +46,7 @@ final class FridayPhase3 {
    return true;
   }
   java.util.regex.Matcher launch=java.util.regex.Pattern.compile("(?i)^(?:open|launch|start|switch to) (.+)$").matcher(q);
-  if(launch.matches()&&!lower.startsWith("open settings")&&!lower.startsWith("open recent apps")){
+  if(launch.matches()&&!lower.contains(" and search ")&&!lower.contains(" search ")&&!lower.startsWith("open settings")&&!lower.startsWith("open recent apps")){
    String name=launch.group(1).trim();
    if(name.isEmpty())return false;
    if(name.matches("(?i)^(youtube|chrome|google|spotify|play store|maps)$"))return launchByName(ctx,name,reply);
