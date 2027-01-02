@@ -1,4 +1,4 @@
-name: Build Android APK
+name: Build Android APK # includes current feature-branch changes
 on:
   push:
     branches: [main, joyride-missing-features]
