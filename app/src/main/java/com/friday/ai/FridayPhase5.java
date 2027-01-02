@@ -4,70 +4,83 @@ import android.app.DownloadManager;
 import android.content.Context;
 import android.net.Uri;
 import android.os.Environment;
+import android.webkit.MimeTypeMap;
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 import java.util.function.Consumer;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
-/** Phase 5: normal-language task routing, Chrome image search, and explicit image URL downloads. */
+/** Phase 5: automatic planning, image search, and first-result image downloads. */
 final class FridayPhase5 {
  private FridayPhase5() {}
+ private static final String GOOGLE_IMAGES = "https://www.google.com/search?tbm=isch&q=";
 
  static boolean handle(Context context, String raw, Consumer<String> reply) {
   if (raw == null) return false;
   String q = raw.trim().replaceAll("\\s+", " ");
   String low = q.toLowerCase(Locale.ROOT);
 
-  java.util.regex.Matcher imageSearch = java.util.regex.Pattern.compile(
+  // Explicit first-image download requests are handled before the browse-only image-search route.
+  Matcher firstImage = Pattern.compile(
+   "(?i)^(?:(?:open\\s+)?chrome\\s+and\\s+)?(?:search|find)\\s+(?:for\\s+)?(.+?)\\s+(?:and\\s+)?(?:download|save)\\s+(?:the\\s+)?(?:first|1st)\\s+(?:image|photo)$"
+  ).matcher(q);
+  if (!firstImage.matches()) {
+   firstImage = Pattern.compile(
+    "(?i)^(?:open\\s+)?chrome\\s+(?:and\\s+)?search\\s+(?:for\\s+)?(.+?)\\s+(?:and\\s+)?(?:download|save)\\s+(?:the\\s+)?(?:first|1st)\\s+(?:image|photo)$"
+   ).matcher(q);
+  }
+  if (firstImage.matches()) {
+   String term = firstImage.group(1).trim();
+   if (term.isEmpty()) { reply.accept("Tell me what image to search for."); return true; }
+   final String searchTerm = term;
+   reply.accept("Searching image results and checking the first image for: " + searchTerm);
+   new Thread(() -> {
+    String imageUrl = findFirstImage(searchTerm);
+    if (imageUrl == null) {
+     reply.accept("Could not safely identify a direct image URL from the search results. No file was downloaded.");
+     return;
+    }
+    enqueueImage(context, imageUrl, searchTerm, reply);
+   }, "Friday-FirstImage").start();
+   return true;
+  }
+
+  Matcher imageSearch = Pattern.compile(
    "(?i)^(?:open\\s+)?(?:chrome\\s+and\\s+)?(?:search|find)\\s+(?:for\\s+)?(.+?)\\s+(?:images?|photos?)$"
   ).matcher(q);
   if (imageSearch.matches()) {
    String term = imageSearch.group(1).trim();
    if (term.isEmpty()) { reply.accept("Tell me what images to search for."); return true; }
-   Uri uri = Uri.parse("https://www.google.com/search?tbm=isch&q=" + Uri.encode(term));
+   Uri uri = Uri.parse(GOOGLE_IMAGES + Uri.encode(term));
    try {
     context.startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW, uri)
       .setPackage("com.android.chrome").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));
-    reply.accept("Opened Google Images in Chrome for: " + term +
-      ". Choose an image and use Chrome's Download image option. FRIDAY cannot reliably identify and download an arbitrary image result from every Chrome page yet.");
+    reply.accept("Opened Google Images in Chrome for: " + term + ".");
    } catch (Exception e) {
     try {
      context.startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW, uri)
        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));
-     reply.accept("Opened image search in your default browser. Choose an image and download it there.");
+     reply.accept("Opened image search in your default browser.");
     } catch (Exception ignored) { reply.accept("Could not open image search."); }
    }
    return true;
   }
 
-  java.util.regex.Matcher download = java.util.regex.Pattern.compile(
+  Matcher download = Pattern.compile(
    "(?i)^(?:download|save)\\s+(?:this\\s+)?image\\s+(https://\\S+)$"
   ).matcher(q);
   if (download.matches()) {
-   String link = download.group(1).replaceAll("[),.]+$", "");
-   try {
-    Uri uri = Uri.parse(link);
-    if (!"https".equalsIgnoreCase(uri.getScheme()) || uri.getHost() == null) {
-     reply.accept("Only a valid HTTPS image URL can be downloaded.");
-     return true;
-    }
-    DownloadManager manager = (DownloadManager) context.getSystemService(Context.DOWNLOAD_SERVICE);
-    if (manager == null) { reply.accept("Android Download Manager is unavailable."); return true; }
-    DownloadManager.Request request = new DownloadManager.Request(uri)
-      .setTitle("FRIDAY image")
-      .setDescription("Saving image to Pictures/FRIDAY")
-      .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-      .setDestinationInExternalPublicDir(Environment.DIRECTORY_PICTURES, "FRIDAY/friday_image_" +
-        System.currentTimeMillis() + extension(uri.getLastPathSegment()));
-    manager.enqueue(request);
-    reply.accept("Download queued. Android will save the file under Pictures/FRIDAY and show its download notification.");
-   } catch (IllegalArgumentException e) {
-    reply.accept("That image URL is invalid.");
-   } catch (Exception e) {
-    reply.accept("Could not start the image download. Check the URL and Android Download Manager.");
-   }
+   enqueueImage(context, download.group(1).replaceAll("[),.]+$", ""), "FRIDAY image", reply);
    return true;
   }
 
-  // Only send compound requests to the planner. Ordinary chat remains ordinary chat.
+  // Natural compound requests can be planned without requiring an "Agent" prefix.
   boolean compound = low.matches(".*\\b(then|after that|and then|next)\\b.*") ||
     (low.matches(".*\\b(open|launch|search|find|scroll|go|switch)\\b.*") &&
      low.matches(".*\\b(and|after)\\b.*") && low.length() > 35);
@@ -78,12 +91,86 @@ final class FridayPhase5 {
   return false;
  }
 
+ private static String findFirstImage(String term) {
+  HttpURLConnection c = null;
+  try {
+   URL url = new URL(GOOGLE_IMAGES + Uri.encode(term));
+   c = (HttpURLConnection) url.openConnection();
+   c.setRequestMethod("GET");
+   c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36");
+   c.setRequestProperty("Accept", "text/html,application/xhtml+xml");
+   c.setConnectTimeout(10000);
+   c.setReadTimeout(15000);
+   if (c.getResponseCode() != 200) return null;
+   ByteArrayOutputStream out = new ByteArrayOutputStream();
+   try (InputStream in = c.getInputStream()) {
+    byte[] buffer = new byte[8192]; int n; int total = 0;
+    while ((n = in.read(buffer)) != -1 && total < 3_000_000) { out.write(buffer, 0, n); total += n; }
+   }
+   String html = out.toString("UTF-8");
+   // Google Images commonly embeds the original image URL in an imgurl parameter.
+   Matcher m = Pattern.compile("imgurl=(https?%3A%2F%2F[^&\\\"\\\\]+)", Pattern.CASE_INSENSITIVE).matcher(html);
+   while (m.find()) {
+    String candidate = URLDecoder.decode(m.group(1), "UTF-8").replace("\\\\u003d", "=").replace("\\\\u0026", "&");
+    if (isSafeHttps(candidate) && isImageResponse(candidate)) return candidate;
+   }
+   // Some result payloads contain the original URL as an escaped JSON "ou" value.
+   m = Pattern.compile("\\\"ou\\\"\\s*:\\s*\\\"(https?://[^\\\"]+)\\\"").matcher(html);
+   while (m.find()) {
+    String candidate = m.group(1).replace("\\\\u003d", "=").replace("\\\\u0026", "&").replace("\\\\/", "/");
+    if (isSafeHttps(candidate) && isImageResponse(candidate)) return candidate;
+   }
+  } catch (Exception ignored) {
+  } finally { if (c != null) c.disconnect(); }
+  return null;
+ }
+
+ private static boolean isSafeHttps(String value) {
+  try {
+   Uri u = Uri.parse(value);
+   String host = u.getHost();
+   return "https".equalsIgnoreCase(u.getScheme()) && host != null &&
+     !host.equalsIgnoreCase("localhost") && !host.endsWith(".local") &&
+     !host.matches("(?i)\\\\d{1,3}(\\\\.\\\\d{1,3}){3}");
+  } catch (Exception e) { return false; }
+ }
+
+ private static boolean isImageResponse(String value) {
+  HttpURLConnection c = null;
+  try {
+   c = (HttpURLConnection) new URL(value).openConnection();
+   c.setRequestMethod("HEAD");
+   c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36");
+   c.setConnectTimeout(7000); c.setReadTimeout(7000);
+   int code = c.getResponseCode();
+   String type = c.getContentType();
+   return code >= 200 && code < 400 && type != null && type.toLowerCase(Locale.ROOT).startsWith("image/");
+  } catch (Exception e) { return false; }
+  finally { if (c != null) c.disconnect(); }
+ }
+
+ private static void enqueueImage(Context context, String link, String title, Consumer<String> reply) {
+  try {
+   if (!isSafeHttps(link)) { reply.accept("Only a valid public HTTPS image URL can be downloaded."); return; }
+   DownloadManager manager = (DownloadManager) context.getSystemService(Context.DOWNLOAD_SERVICE);
+   if (manager == null) { reply.accept("Android Download Manager is unavailable."); return; }
+   String ext = extension(Uri.parse(link).getLastPathSegment());
+   String name = "friday_first_" + System.currentTimeMillis() + ext;
+   DownloadManager.Request request = new DownloadManager.Request(Uri.parse(link))
+     .setTitle("FRIDAY: " + title)
+     .setDescription("Downloading first image result to Pictures/FRIDAY")
+     .setMimeType("image/" + (ext.equals(".jpg") ? "jpeg" : ext.substring(1)))
+     .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+     .setDestinationInExternalPublicDir(Environment.DIRECTORY_PICTURES, "FRIDAY/" + name);
+   manager.enqueue(request);
+   reply.accept("First image download queued. Android will save it under Pictures/FRIDAY and show a notification.");
+  } catch (Exception e) { reply.accept("Could not start the image download. The result may block direct downloads."); }
+ }
+
  private static String extension(String name) {
   if (name == null) return ".jpg";
   String lower = name.toLowerCase(Locale.ROOT);
-  for (String ext : new String[]{".jpg", ".jpeg", ".png", ".webp", ".gif"}) {
-   if (lower.endsWith(ext)) return ext;
-  }
+  for (String ext : new String[]{".jpg", ".jpeg", ".png", ".webp", ".gif"}) if (lower.contains(ext)) return ext;
   return ".jpg";
  }
 }
