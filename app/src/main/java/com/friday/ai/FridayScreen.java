@@ -111,6 +111,26 @@ public final class FridayScreen {
   if(!ok)reply.accept("Android rejected the drag gesture.");
  }
 
+
+ static boolean focusNavigate(String direction,Consumer<String> reply){
+  FridayAccess a=FridayAccess.active;if(a==null){reply.accept("Enable FRIDAY Accessibility first.");return true;}
+  AccessibilityNodeInfo root=a.getRootInActiveWindow();if(root==null||self(root)){reply.accept("No external app screen available.");return true;}
+  List<AccessibilityNodeInfo> all=new ArrayList<>();walk(root,all,0);List<AccessibilityNodeInfo> nodes=new ArrayList<>();
+  for(AccessibilityNodeInfo n:all)if(usable(n)&&n.isFocusable()){Rect b=new Rect();n.getBoundsInScreen(b);if(!b.isEmpty())nodes.add(n);}
+  if(nodes.isEmpty()){reply.accept("No visible focusable controls on this screen.");return true;}
+  nodes.sort((x,y)->{Rect a1=new Rect(),b1=new Rect();x.getBoundsInScreen(a1);y.getBoundsInScreen(b1);int d=Integer.compare(a1.centerY(),b1.centerY());return d!=0?d:Integer.compare(a1.centerX(),b1.centerX());});
+  AccessibilityNodeInfo current=root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);if(current==null)current=root.findFocus(AccessibilityNodeInfo.FOCUS_ACCESSIBILITY);
+  int index=-1;for(int i=0;i<nodes.size();i++)if(current!=null&&nodes.get(i).equals(current)){index=i;break;}
+  AccessibilityNodeInfo target=null;
+  if(direction.equals("next"))target=nodes.get(index<0?0:Math.min(nodes.size()-1,index+1));
+  else if(direction.equals("previous"))target=nodes.get(index<0?nodes.size()-1:Math.max(0,index-1));
+  else if(current!=null){Rect cb=new Rect();current.getBoundsInScreen(cb);double best=Double.MAX_VALUE;
+   for(AccessibilityNodeInfo n:nodes){if(n.equals(current))continue;Rect b=new Rect();n.getBoundsInScreen(b);int dx=b.centerX()-cb.centerX(),dy=b.centerY()-cb.centerY();boolean eligible=direction.equals("left")?dx<0:direction.equals("right")?dx>0:direction.equals("up")?dy<0:dy>0;if(!eligible)continue;double score=Math.hypot(dx,dy)+Math.abs(direction.equals("left")||direction.equals("right")?dy:dx)*1.4;if(score<best){best=score;target=n;}}
+  }else target=nodes.get(0);
+  if(target==null){reply.accept("No focusable control in that direction.");return true;}
+  boolean ok=target.performAction(AccessibilityNodeInfo.ACTION_FOCUS);if(!ok)ok=target.performAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS);
+  reply.accept(ok?"Focus moved "+direction+".":"Android rejected the focus navigation.");return true;
+ }
  static boolean route(String command,Consumer<String> reply){
   String q=command.trim().replaceAll("\\s+"," ");
   java.util.regex.Matcher sessionStart=java.util.regex.Pattern.compile("(?i)^start screen session(?: for (10|30|60) minutes?)?$").matcher(q);
@@ -123,6 +143,11 @@ public final class FridayScreen {
   }
   if(q.matches("(?i)^(keep screen awake|prevent screen sleep)$")){MainActivity a=MainActivity.current;if(a==null){reply.accept("Open FRIDAY first.");return true;}a.setScreenKeepAwake(true);reply.accept("Screen will stay awake while FRIDAY is open.");return true;}
   if(q.matches("(?i)^(allow screen sleep|stop keeping screen awake)$")){MainActivity a=MainActivity.current;if(a!=null)a.setScreenKeepAwake(false);reply.accept("Normal screen timeout restored.");return true;}
+  if(q.matches("(?i)^(analyze screen with ai|ask ai about (the )?screen|what is happening on (the )?screen)$")){FridayVision.analyzeLatest(reply);return true;}
+  if(q.matches("(?i)^(clear|delete) saved screen frame$")){MainActivity a=MainActivity.current;boolean ok=a!=null&&FridayVision.clearSavedFrame(a);reply.accept(ok?"Saved screen frame deleted from this device.":"Could not delete the saved screen frame.");return true;}
+  if(q.matches("(?i)^(tab|next field|focus next|next control)$"))return focusNavigate("next",reply);
+  if(q.matches("(?i)^(shift tab|previous field|focus previous|previous control)$"))return focusNavigate("previous",reply);
+  if(q.matches("(?i)^arrow (up|down|left|right)$"))return focusNavigate(q.substring(6),reply);
   if(q.matches("(?i)^press enter$|^hit enter$")){FridayAccess a=FridayAccess.active;AccessibilityNodeInfo root=a==null?null:a.getRootInActiveWindow();AccessibilityNodeInfo field=root==null?null:root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);boolean ok=field!=null&&field.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.getId());reply.accept(ok?"Enter key action sent.":"No focused field accepted Enter.");return true;}
   if(q.matches("(?i)^(show|enable|turn on) (ai )?(screen )?(annotations|labels)$|^annotate (the )?(screen|this screen)$")){
    FridayAccess a=FridayAccess.active;
