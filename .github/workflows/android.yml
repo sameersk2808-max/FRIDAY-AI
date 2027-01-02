@@ -80,7 +80,7 @@ jobs:
           CERT_SHA=$(sha256sum "$RUNNER_TEMP/friday-cert.der" | cut -d' ' -f1)
           echo "FRIDAY_SIGNING_CERT_SHA256=$CERT_SHA" >> "$GITHUB_ENV"
       - name: Build debug APK for pull requests
-        if: github.event_name == 'pull_request' || steps.signing.outputs.ready != 'true' || steps.verify-signing.outcome != 'success'
+        if: ${{ always() && (github.event_name == 'pull_request' || steps.signing.outputs.ready != 'true' || steps.verify-signing.outcome != 'success') }}
         run: gradle clean :app:assembleDebug --stacktrace
       - name: Build signed release APK
         if: steps.signing.outputs.ready == 'true' && steps.verify-signing.outcome == 'success'
