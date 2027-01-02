@@ -112,6 +112,8 @@ final class FridayAgentBrain {
                     if (steps.size() == 1) {
                         String step = steps.get(0);
                         boolean routed = FridayAccess.executeRankedSearch(context, step, reply);
+                        if (!routed) routed = FridayPhase5.handle(context, step, reply);
+                        if (!routed) routed = FridayWallpaper.handle(context, step, reply);
                         if (!routed) routed = FridayPhase3.handle(context, step, reply);
                         if (!routed) routed = FridayScreen.route(step, reply);
                         if (!routed) reply.accept("Validated step could not be routed. No action taken.");
