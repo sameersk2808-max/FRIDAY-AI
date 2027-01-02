@@ -29,12 +29,12 @@ const RECEIVER = `<!doctype html><html><meta charset="utf-8"><meta name="viewpor
 const q=new URLSearchParams(location.search),room=q.get("room"),token=q.get("token"),status=document.getElementById("status"),video=document.getElementById("screen");
 if(!/^[a-f0-9]{32}$/.test(room||"")||!/^[a-f0-9]{64}$/.test(token||"")){status.textContent="Invalid or missing private share link.";}
 else{
- const ws=new WebSocket("wss://"+location.host+"/signal/"+room+"/"+token),pc=new RTCPeerConnection({iceServers:[{urls:"stun:stun.l.google.com:19302"}]});
+ const ws=new WebSocket("wss://"+location.host+"/signal/"+room+"/"+token),pc=new RTCPeerConnection({iceServers:[{urls:"stun:stun.l.google.com:19302"}]});let pendingIce=[];
  pc.ontrack=e=>{video.srcObject=e.streams[0];status.textContent="Live screen connected";};
  pc.onicecandidate=e=>{if(e.candidate&&ws.readyState===1)ws.send(JSON.stringify({type:"ice",candidate:e.candidate}));};
  pc.onconnectionstatechange=()=>{status.textContent="WebRTC: "+pc.connectionState;};
  ws.onopen=()=>status.textContent="Secure relay connected; waiting for phone…";
- ws.onmessage=async e=>{const m=JSON.parse(e.data);if(m.type==="offer"){await pc.setRemoteDescription(m.sdp);const a=await pc.createAnswer();await pc.setLocalDescription(a);ws.send(JSON.stringify({type:"answer",sdp:pc.localDescription}));}if(m.type==="ice"&&m.candidate)try{await pc.addIceCandidate(m.candidate);}catch(_){}if(m.type==="bye")status.textContent="FRIDAY ended sharing.";};
+ ws.onmessage=async e=>{const m=JSON.parse(e.data);if(m.type==="offer"){await pc.setRemoteDescription(m.sdp);for(const ice of pendingIce)try{await pc.addIceCandidate(ice);}catch(_){}pendingIce=[];const a=await pc.createAnswer();await pc.setLocalDescription(a);ws.send(JSON.stringify({type:"answer",sdp:pc.localDescription}));}if(m.type==="ice"&&m.candidate){if(pc.remoteDescription)try{await pc.addIceCandidate(m.candidate);}catch(_){}else pendingIce.push(m.candidate);}if(m.type==="bye")status.textContent="FRIDAY ended sharing.";};
  ws.onerror=()=>status.textContent="Relay connection failed";ws.onclose=()=>status.textContent="Relay disconnected";
 }
 </script></html>`;
