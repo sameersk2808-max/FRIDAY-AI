@@ -542,6 +542,7 @@ String memoryCommand=s.trim();String memoryQuery=memoryCommand.toLowerCase(Local
    }).start();
   }
   @JavascriptInterface public void openDeveloperTools(){runOnUiThread(()->new AlertDialog.Builder(this).setTitle("FRIDAY Developer Tools").setMessage(FridayDeveloperMode.report(this)+"\n\nRECENT ACTIVITY\n"+FridayDeveloperMode.logs(this)).setPositiveButton("Refresh", (d,b)->openDeveloperTools()).setNeutralButton("Clear logs",(d,b)->{FridayDeveloperMode.clear(this);reply("Developer activity logs cleared.");}).setNegativeButton("Close",null).show());}
+ @JavascriptInterface public void checkForUpdates(){FridayUpdater.checkAndInstall(this,this::reply);}
  @JavascriptInterface public boolean getAutoUpdate(){return getPreferences(0).getBoolean("friday_auto_update",false);}
  @JavascriptInterface public void setAutoUpdate(boolean enabled){getPreferences(0).edit().putBoolean("friday_auto_update",enabled).apply();reply(enabled?"Automatic update preference enabled. FRIDAY will still require Android's installer confirmation and a verified signed update.":"Automatic update preference disabled. FRIDAY must ask before starting an update.");}
  @JavascriptInterface public void pairDevice(String serviceUrl,String pairingCode){
