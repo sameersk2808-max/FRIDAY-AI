@@ -114,17 +114,6 @@ public final class FridayScreen {
    boolean ok=FridayScreenOverlay.moveCursorTo(a,cursor.group(1).trim());
    reply.accept(ok?"AI cursor moved to the unique matching screen element.":"Cursor target was not unique or visible; no action taken.");return true;
   }
-  if(q.matches("(?i)^(start|begin|enable|turn on) (screen sharing|screen share|live screen sharing)$")){
-   MainActivity activity=MainActivity.current;
-   if(activity==null){reply.accept("Open FRIDAY first, then say start screen sharing.");return true;}
-   activity.runOnUiThread(activity::toggleVision);
-   reply.accept("Android will ask for screen-capture permission. Approve it to start sharing.");return true;
-  }
-  if(q.matches("(?i)^(stop|end|disable|turn off) (screen sharing|screen share|live screen sharing)$")){
-   MainActivity activity=MainActivity.current;
-   if(activity!=null)activity.runOnUiThread(()->{activity.stopService(new android.content.Intent(activity,FridayRemoteShare.class));activity.stopService(new android.content.Intent(activity,FridayVision.class));activity.visionOn=false;});
-   reply.accept("Stopping FRIDAY screen sharing.");return true;
-  }
   if(q.matches("(?i)^(describe (the )?(screen|this screen)|what is on (my |the )?screen|read (the |my )?screen)$")){describe(reply);return true;}
   if(q.matches("(?i)^(back|go back|home|go home|open notifications|show notifications|open quick settings|show quick settings|open recent apps|show recent apps)$")){
    FridayAccess a=FridayAccess.active;
