@@ -352,6 +352,25 @@ private void collectCandidates(AccessibilityNodeInfo root,String app,java.util.L
   if(ok){reply.accept("Text entered.");return true;}
   reply.accept("This app does not allow FRIDAY to insert text here.");return false;
  }
+ public String readVisibleText(String expectedPackage,int maxChars){
+  AccessibilityNodeInfo root=getRootInActiveWindow();
+  if(root==null||root.getPackageName()==null||!expectedPackage.contentEquals(root.getPackageName()))return "";
+  StringBuilder out=new StringBuilder();
+  java.util.ArrayList<AccessibilityNodeInfo> nodes=new java.util.ArrayList<>();
+  collect(root,nodes,0);
+  java.util.HashSet<String> seen=new java.util.HashSet<>();
+  for(AccessibilityNodeInfo n:nodes){
+   if(!n.isVisibleToUser())continue;
+   CharSequence value=n.getText();if(value==null||value.length()==0)value=n.getContentDescription();
+   if(value==null)continue;
+   String s=value.toString().replaceAll("\\s+"," ").trim();
+   if(s.length()<2||!seen.add(s))continue;
+   if(out.length()>0)out.append("\\n");
+   if(out.length()+s.length()>maxChars){out.append(s,0,Math.max(0,maxChars-out.length()));break;}
+   out.append(s);
+  }
+  return out.toString();
+ }
  public void onServiceConnected(){super.onServiceConnected();android.accessibilityservice.AccessibilityServiceInfo info=getServiceInfo();info.flags|=android.accessibilityservice.AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS;setServiceInfo(info);active=this;} public void onAccessibilityEvent(AccessibilityEvent e){} public void onInterrupt(){generation++;handler.removeCallbacksAndMessages(null);} public void onDestroy(){generation++;handler.removeCallbacksAndMessages(null);if(active==this)active=null;super.onDestroy();}
 
  public boolean socialGesture(String expectedPackage,String direction){
