@@ -7,11 +7,13 @@ export interface Env {
   REPO_OWNER: string;
   REPO_NAME: string;
   BASE_BRANCH: string;
+  PAIRING_STORE: KVNamespace;
+  FRIDAY_ADMIN_TOKEN: string;
 }
 
 type Patch = { path: string; content: string };
 
-const json = (body: unknown, status = 200) =>
+async function sha256(value: string): Promise<string> {\n  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));\n  return Array.from(new Uint8Array(digest)).map(b => b.toString(16).padStart(2, "0")).join("");\n}\n\nconst json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 
 function allowedPath(path: string): boolean {
@@ -41,6 +43,39 @@ export default {
     const url = new URL(request.url);
     if (request.method === "GET" && url.pathname === "/health") {
       return json({ service: "FRIDAY development service", status: "ready", mode: "PR-only; human approval required" });
+    }
+    if (request.method === "POST" && url.pathname === "/v1/admin/pairing-codes") {
+      if (!env.FRIDAY_ADMIN_TOKEN || request.headers.get("x-admin-token") !== env.FRIDAY_ADMIN_TOKEN)
+        return json({ error: "Unauthorized" }, 401);
+      const code = String(Math.floor(10000000 + Math.random() * 90000000));
+      const digest = await sha256(code);
+      await env.PAIRING_STORE.put("pair:" + digest, "unused", { expirationTtl: 600 });
+      return json({ pairing_code: code, expires_in_seconds: 600 }, 201);
+    }
+    if (request.method === "POST" && url.pathname === "/v1/pair") {
+      let body: any;
+      try { body = await request.json(); } catch { return json({ error: "Expected JSON body" }, 400); }
+      const code = typeof body?.pairing_code === "string" ? body.pairing_code.trim() : "";
+      const deviceId = typeof body?.device_id === "string" ? body.device_id.trim() : "";
+      if (!/^\\d{8}$/.test(code) || !/^[A-Za-z0-9-]{8,80}$/.test(deviceId))
+        return json({ error: "Invalid pairing request" }, 400);
+      const pairKey = "pair:" + await sha256(code);
+      if (await env.PAIRING_STORE.get(pairKey) !== "unused") return json({ error: "Pairing code invalid or expired" }, 401);
+      await env.PAIRING_STORE.delete(pairKey);
+      const tokenBytes = crypto.getRandomValues(new Uint8Array(32));
+      const token = Array.from(tokenBytes).map(b => b.toString(16).padStart(2, "0")).join("");
+      const tokenHash = await sha256(token);
+      await env.PAIRING_STORE.put("device:" + tokenHash, JSON.stringify({ device_id: deviceId, created_at: Date.now() }));
+      return json({ device_token: token, device_id: deviceId }, 201);
+    }
+    if (request.method === "POST" && url.pathname === "/v1/device/unpair") {
+      const auth = request.headers.get("authorization") || "";
+      const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
+      if (!token) return json({ error: "Unauthorized" }, 401);
+      const key = "device:" + await sha256(token);
+      if (!await env.PAIRING_STORE.get(key)) return json({ error: "Unauthorized" }, 401);
+      await env.PAIRING_STORE.delete(key);
+      return json({ status: "unpaired" });
     }
     if (request.method !== "POST" || url.pathname !== "/v1/capability-requests") {
       return json({ error: "Not found" }, 404);
