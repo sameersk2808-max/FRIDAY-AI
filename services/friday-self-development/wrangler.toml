@@ -1,0 +1,12 @@
+name = "friday-self-development"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+[vars]
+REPO_OWNER = "sameersk2808-max"
+REPO_NAME = "FRIDAY-AI"
+BASE_BRANCH = "joyride-missing-features"
+
+# Configure these as encrypted Worker secrets, never in this file:
+# FRIDAY_SERVICE_TOKEN, GITHUB_TOKEN, LLM_API_KEY, LLM_BASE_URL, LLM_MODEL
