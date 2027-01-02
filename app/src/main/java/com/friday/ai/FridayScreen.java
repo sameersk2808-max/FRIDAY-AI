@@ -97,7 +97,20 @@ public final class FridayScreen {
   }
   swipeScroll(a,forward,pkg,before,reply);
  }
- static boolean route(String command,Consumer<String> reply){
+
+ static void drag(String from,String to,Consumer<String> reply){
+  FridayAccess a=FridayAccess.active;if(a==null){reply.accept("Enable FRIDAY Accessibility first.");return;}
+  AccessibilityNodeInfo root=a.getRootInActiveWindow();if(root==null||self(root)){reply.accept("No external app screen available.");return;}
+  List<AccessibilityNodeInfo> nodes=new ArrayList<>();walk(root,nodes,0);List<AccessibilityNodeInfo> src=new ArrayList<>(),dst=new ArrayList<>();
+  for(AccessibilityNodeInfo n:nodes)if(usable(n)){String label=norm(label(n));if(label.equals(norm(from)))src.add(n);if(label.equals(norm(to)))dst.add(n);}
+  if(src.size()!=1||dst.size()!=1){reply.accept("Drag source or destination is not unique; no gesture sent.");return;}
+  Rect x=new Rect(),y=new Rect();src.get(0).getBoundsInScreen(x);dst.get(0).getBoundsInScreen(y);
+  if(x.isEmpty()||y.isEmpty()||x.equals(y)){reply.accept("Invalid drag bounds; no gesture sent.");return;}
+  Path p=new Path();p.moveTo(x.exactCenterX(),x.exactCenterY());p.lineTo(x.exactCenterX(),x.exactCenterY()+8);p.lineTo(y.exactCenterX(),y.exactCenterY());
+  boolean ok=a.dispatchGesture(new GestureDescription.Builder().addStroke(new GestureDescription.StrokeDescription(p,0,650)).build(),new AccessibilityService.GestureResultCallback(){public void onCompleted(GestureDescription g){reply.accept("Drag gesture completed; verify the item moved in the app.");}public void onCancelled(GestureDescription g){reply.accept("Drag gesture cancelled.");}},h);
+  if(!ok)reply.accept("Android rejected the drag gesture.");
+ }
+\n static boolean route(String command,Consumer<String> reply){
   String q=command.trim().replaceAll("\\s+"," ");
   if(q.matches("(?i)^(show|enable|turn on) (ai )?(screen )?(annotations|labels)$|^annotate (the )?(screen|this screen)$")){
    FridayAccess a=FridayAccess.active;
@@ -114,7 +127,15 @@ public final class FridayScreen {
    boolean ok=FridayScreenOverlay.moveCursorTo(a,cursor.group(1).trim());
    reply.accept(ok?"AI cursor moved to the unique matching screen element.":"Cursor target was not unique or visible; no action taken.");return true;
   }
-  if(q.matches("(?i)^(describe (the )?(screen|this screen)|what is on (my |the )?screen|read (the |my )?screen)$")){describe(reply);return true;}
+
+  java.util.regex.Matcher arrow=java.util.regex.Pattern.compile("(?i)^draw arrow from (.+?) to (.+)$").matcher(q);
+  if(arrow.matches()){FridayAccess a=FridayAccess.active;if(a==null){reply.accept("Enable FRIDAY Accessibility first.");return true;}boolean ok=FridayScreenOverlay.arrowBetween(a,arrow.group(1).trim(),arrow.group(2).trim());reply.accept(ok?"Arrow annotation drawn.":"Arrow targets were not unique or visible.");return true;}
+  java.util.regex.Matcher circle=java.util.regex.Pattern.compile("(?i)^(?:draw )?circle around (.+)$").matcher(q);
+  if(circle.matches()){FridayAccess a=FridayAccess.active;if(a==null){reply.accept("Enable FRIDAY Accessibility first.");return true;}boolean ok=FridayScreenOverlay.circleAround(a,circle.group(1).trim());reply.accept(ok?"Circle annotation drawn.":"Circle target was not unique or visible.");return true;}
+  if(q.matches("(?i)^(clear|erase) (screen )?(drawings|annotations)$")){FridayScreenOverlay.clearMarks();reply.accept("Drawing annotations cleared.");return true;}
+  java.util.regex.Matcher dragMatch=java.util.regex.Pattern.compile("(?i)^drag (.+?) to (.+)$").matcher(q);
+  if(dragMatch.matches()){drag(dragMatch.group(1).trim(),dragMatch.group(2).trim(),reply);return true;}
+\n  if(q.matches("(?i)^(describe (the )?(screen|this screen)|what is on (my |the )?screen|read (the |my )?screen)$")){describe(reply);return true;}
   if(q.matches("(?i)^(back|go back|home|go home|open notifications|show notifications|open quick settings|show quick settings|open recent apps|show recent apps)$")){
    FridayAccess a=FridayAccess.active;
    if(a==null){reply.accept("Enable FRIDAY Accessibility in Android Settings first.");return true;}
