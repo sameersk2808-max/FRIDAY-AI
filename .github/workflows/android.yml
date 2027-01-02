@@ -47,16 +47,29 @@ jobs:
           test -s app/src/main/assets/friday-kws/joiner-epoch-13-avg-2-chunk-16-left-64.int8.onnx
           test -s app/src/main/assets/friday-kws/tokens.txt
           test -s app/src/main/assets/friday-kws/keywords.txt
+      - name: Check release signing configuration
+        id: signing
+        env:
+          KEYSTORE_B64: ${{ secrets.FRIDAY_KEYSTORE_B64 }}
+          STORE_PASS: ${{ secrets.FRIDAY_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.FRIDAY_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.FRIDAY_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ] && [ -n "$STORE_PASS" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASS" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "Release signing secrets missing; building debug APK only."
+          fi
       - name: Decode release signing key
-        if: github.event_name != 'pull_request'
+        if: steps.signing.outputs.ready == 'true'
         env:
           KEYSTORE_B64: ${{ secrets.FRIDAY_KEYSTORE_B64 }}
         run: |
-          test -n "$KEYSTORE_B64" || { echo "Missing FRIDAY_KEYSTORE_B64"; exit 1; }
           echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/friday-release.jks"
           echo "FRIDAY_KEYSTORE_PATH=$RUNNER_TEMP/friday-release.jks" >> "$GITHUB_ENV"
       - name: Read signing certificate fingerprint
-        if: github.event_name != 'pull_request'
+        if: steps.signing.outputs.ready == 'true'
         env:
           STORE_PASS: ${{ secrets.FRIDAY_KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.FRIDAY_KEY_ALIAS }}
@@ -65,10 +78,10 @@ jobs:
           CERT_SHA=$(sha256sum "$RUNNER_TEMP/friday-cert.der" | cut -d' ' -f1)
           echo "FRIDAY_SIGNING_CERT_SHA256=$CERT_SHA" >> "$GITHUB_ENV"
       - name: Build debug APK for pull requests
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' || steps.signing.outputs.ready != 'true'
         run: gradle clean :app:assembleDebug --stacktrace
       - name: Build signed release APK
-        if: github.event_name != 'pull_request'
+        if: steps.signing.outputs.ready == 'true'
         env:
           FRIDAY_VERSION_CODE: ${{ github.run_number }}
           FRIDAY_VERSION_NAME: "0.1.${{ github.run_number }}"
@@ -77,7 +90,7 @@ jobs:
           FRIDAY_KEY_PASSWORD: ${{ secrets.FRIDAY_KEY_PASSWORD }}
         run: gradle clean :app:assembleRelease --stacktrace
       - name: Create verified update manifest
-        if: github.event_name != 'pull_request'
+        if: steps.signing.outputs.ready == 'true'
         env:
           VERSION_CODE: ${{ github.run_number }}
           VERSION_NAME: "0.1.${{ github.run_number }}"
@@ -97,8 +110,17 @@ jobs:
           EOF
           cat update-manifest.json
       - name: Publish signed APK release
-        if: github.event_name != 'pull_request'
+        if: steps.signing.outputs.ready == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: release-${{ github.run_number }}-${{ github.run_attempt }}
         run: gh release create "$TAG" app/build/outputs/apk/release/app-release.apk#friday-release.apk update-manifest.json --title "FRIDAY ${{ github.run_number }}" --notes "Signed FRIDAY release. Update manifest includes APK SHA-256 and signing certificate fingerprint." --latest
+
+      - name: Upload APK for device testing
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: friday-apk-${{ github.run_number }}
+          path: app/build/outputs/apk/**/*.apk
+          if-no-files-found: warn
+          retention-days: 7
