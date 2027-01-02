@@ -1,5 +1,5 @@
 export class Room {
-  constructor(state) { this.state = state; this.peers = new Set(); }
+  constructor(state) { this.state = state; this.peers = new Set(); this.offer = null; this.ice = []; }
   async fetch(request) {
     if (request.headers.get("Upgrade") !== "websocket") return new Response("WebSocket required", {status:426});
     const pair = new WebSocketPair();
@@ -7,6 +7,7 @@ export class Room {
     server.accept();
     if (this.peers.size >= 2) { server.close(1013, "Room full"); return new Response(null,{status:101,webSocket:client}); }
     this.peers.add(server);
+    if (this.offer) { server.send(this.offer); for (const candidate of this.ice) server.send(candidate); }
     server.addEventListener("message", event => {
       const raw = typeof event.data === "string" ? event.data : "";
       if (!raw || raw.length > 65536) { server.close(1009, "Message too large"); return; }
@@ -15,9 +16,11 @@ export class Room {
       if (!message || !["offer","answer","ice","bye","ready"].includes(message.type)) {
         server.close(1008, "Unsupported message"); return;
       }
+      if (message.type === "offer") this.offer = raw;
+      if (message.type === "ice") { this.ice.push(raw); if (this.ice.length > 64) this.ice.shift(); }
       for (const peer of this.peers) if (peer !== server && peer.readyState === WebSocket.OPEN) peer.send(raw);
     });
-    const remove = () => { this.peers.delete(server); for (const peer of this.peers) if(peer.readyState===WebSocket.OPEN) peer.send(JSON.stringify({type:"bye"})); };
+    const remove = () => { this.peers.delete(server); if (this.peers.size === 0) { this.offer = null; this.ice = []; } for (const peer of this.peers) if(peer.readyState===WebSocket.OPEN) peer.send(JSON.stringify({type:"bye"})); };
     server.addEventListener("close", remove); server.addEventListener("error", remove);
     return new Response(null, {status:101, webSocket:client});
   }
