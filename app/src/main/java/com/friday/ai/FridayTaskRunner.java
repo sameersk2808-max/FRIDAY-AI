@@ -22,6 +22,7 @@ final class FridayTaskRunner {
 
  static boolean handle(Context context,String command,Consumer<String> reply){
   if(command==null)return false;
+  command=FridayPhase11.normalize(command);
   String[] raw=command.trim().split("(?i)\\s+(?:and\\s+)?then\\s+");
   if(raw.length<2)return false;
   if(raw.length>MAX_STEPS){reply.accept("Task chain is too long; maximum is "+MAX_STEPS+" steps.");return true;}
