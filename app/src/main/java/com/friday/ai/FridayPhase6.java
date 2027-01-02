@@ -26,7 +26,7 @@ final class FridayPhase6 {
   if(low.matches("^(pause|pause tasks|pause background tasks)$")){paused=true;savePaused(c,true);reply.accept("Background task queue paused.");return true;}
   if(low.matches("^(resume|resume tasks|resume background tasks)$")){paused=false;savePaused(c,false);start(c);reply.accept("Background task queue resumed.");return true;}
   if(low.matches("^(cancel tasks|cancel all tasks|clear task queue)$")){generation++;running=false;paused=false;saveQueue(c,new JSONArray());savePaused(c,false);c.stopService(new Intent(c,FridayBackgroundService.class));reply.accept("Pending FRIDAY tasks cancelled and queue cleared.");return true;}
-  if(low.matches("^(task status|background task status|show task queue)$")){reply.accept(status(c));return true;}
+  if(low.matches("^(task status|background task status|show task queue)$")){reply.accept(status(c));return true;}\n  if(low.matches("^(retry failed tasks|retry failed)$")){reply.accept(retryFailed(c));start(c);return true;}
   java.util.regex.Matcher add=java.util.regex.Pattern.compile("(?i)^(?:queue task|add background task|run in background) (.+)$").matcher(q);
   if(add.matches()){String command=add.group(1).trim();if(command.isEmpty()){reply.accept("Task is empty.");return true;}enqueue(c,command);reply.accept("Task added to the persistent background queue. "+status(c));return true;}
   if(low.matches("^(tap|click) .+$")){String label=q.replaceFirst("(?i)^(tap|click)\\s+","");reply.accept(tap(label));return true;}
@@ -78,6 +78,9 @@ final class FridayPhase6 {
   return out.toString();
  }
  static void resumePending(Context c){paused=false;savePaused(c,false);start(c);}
+ static synchronized void recoverInterrupted(Context c){JSONArray a=readQueue(c);boolean changed=false;for(int i=0;i<a.length();i++){JSONObject o=a.optJSONObject(i);if(o!=null&&"running".equals(o.optString("state"))){try{o.put("state","pending");changed=true;}catch(Exception ignored){}}}if(changed)saveQueue(c,a);}
+ static boolean hasPending(Context c){return firstPending(readQueue(c))>=0;}
+ static String retryFailed(Context c){JSONArray a=readQueue(c);int count=0;for(int i=0;i<a.length();i++){JSONObject o=a.optJSONObject(i);if(o!=null&&"failed".equals(o.optString("state"))){try{o.put("state","pending").remove("result");count++;}catch(Exception ignored){}}}saveQueue(c,a);return count==0?"No failed tasks to retry.":count+" failed task(s) returned to the queue.";}
  private static String tap(String label){
   FridayAccess a=FridayAccess.active;if(a==null)return "Enable FRIDAY Accessibility first.";
   AccessibilityNodeInfo root=a.getRootInActiveWindow();if(root==null)return "No active screen.";
