@@ -6,6 +6,7 @@ import android.net.Uri;
 import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.database.Cursor;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
