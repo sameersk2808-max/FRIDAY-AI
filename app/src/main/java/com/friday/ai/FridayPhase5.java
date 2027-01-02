@@ -62,6 +62,23 @@ final class FridayPhase5 {
    return true;
   }
 
+  Matcher plannedImage = Pattern.compile(
+   "(?i)^search images for (.+) and download first image$"
+  ).matcher(q);
+  if (plannedImage.matches()) {
+   String term = plannedImage.group(1).trim();
+   if (term.isEmpty()) { reply.accept("Tell me what image to search for."); return true; }
+   new Thread(() -> {
+    String imageUrl = findFirstImage(term);
+    if (imageUrl == null) {
+     reply.accept("Could not safely identify a direct image URL from the search results. No file was downloaded.");
+    } else {
+     enqueueImage(context, imageUrl, term, reply);
+    }
+   }, "Friday-PlannedImage").start();
+   return true;
+  }
+
   Matcher imageSearch = Pattern.compile(
    "(?i)^(?:open\\s+)?(?:chrome\\s+and\\s+)?(?:search|find)\\s+(?:for\\s+)?(.+?)\\s+(?:images?|photos?)$"
   ).matcher(q);
@@ -202,8 +219,10 @@ final class FridayPhase5 {
          local == null || local.trim().isEmpty() || bytes <= 0) {
       reply.accept("Download finished, but image-file verification failed. Check Pictures/FRIDAY before using it.");
      } else {
+      context.getSharedPreferences("friday_agent", Context.MODE_PRIVATE)
+        .edit().putString("latest_verified_image_uri", local).apply();
       reply.accept("Verified: image downloaded successfully to Pictures/FRIDAY (" + bytes +
-        " bytes). Open Gallery to review it before sharing.");
+        " bytes).");
      }
      return;
     }
