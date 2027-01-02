@@ -141,7 +141,7 @@ public final class FridayScreen {
   if(q.matches("(?i)^mute (?:the )?microphone$|^mute mic$|^unmute (?:the )?microphone$|^unmute mic$")){
    if(!FridayVoice.active){reply.accept("FRIDAY voice service is not active.");return true;}boolean mute=q.toLowerCase(Locale.ROOT).startsWith("mute");MainActivity a=MainActivity.current;if(a!=null)a.startService(new android.content.Intent(a,FridayVoice.class).setAction(mute?FridayVoice.MUTE:FridayVoice.UNMUTE));reply.accept(mute?"Microphone muted.":"Microphone unmuted.");return true;
   }
-  if(q.matches("(?i)^(keep screen awake|prevent screen sleep)$")){MainActivity a=MainActivity.current;if(a==null){reply.accept("Open FRIDAY first.");return true;}a.setScreenKeepAwake(true);reply.accept("Screen will stay awake while FRIDAY is open.");return true;}
+  if(q.matches("(?i)^(keep screen awake|prevent screen sleep)$")){if(FridayVision.active){reply.accept("Screen session already keeps the display awake across apps.");}else reply.accept("Start a screen session to keep the display awake while using other apps.");return true;}
   if(q.matches("(?i)^(allow screen sleep|stop keeping screen awake)$")){MainActivity a=MainActivity.current;if(a!=null)a.setScreenKeepAwake(false);reply.accept("Normal screen timeout restored.");return true;}
   if(q.matches("(?i)^(analyze screen with ai|ask ai about (the )?screen|what is happening on (the )?screen)$")){FridayVision.analyzeLatest(reply);return true;}
   if(q.matches("(?i)^(clear|delete) saved screen frame$")){MainActivity a=MainActivity.current;boolean ok=a!=null&&FridayVision.clearSavedFrame(a);reply.accept(ok?"Saved screen frame deleted from this device.":"Could not delete the saved screen frame.");return true;}
