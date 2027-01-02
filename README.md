@@ -57,3 +57,5 @@ These phases are integrated into the MainActivity command router. Build and devi
 
 ### Natural-language task chaining: image download and lock-screen wallpaper
 FRIDAY's Gemini planner can map a compound request into validated steps, download and verify a first matching image result, then apply the latest verified image to the lock screen. Android/device testing is still required; image ranking is a basic first-result implementation, not a guarantee of subjective "best" image selection.
+
+Build verification trigger: final natural-language wallpaper task-chain wiring.
