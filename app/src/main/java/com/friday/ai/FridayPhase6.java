@@ -70,7 +70,7 @@ final class FridayPhase6 {
   if(!accepted)accepted=FridayPhase3.handle(c,command,done);
   if(!accepted)accepted=FridayScreen.route(command,done);
   if(!accepted)done.accept("Unsupported background command; no action taken.");
-  MAIN.postDelayed(()->{if(token==generation&&running){JSONArray latest=readQueue(c);int at=find(latest,id);if(at>=0){try{latest.getJSONObject(at).put("state","failed").put("result","No completion callback before timeout.");}catch(Exception ignored){}saveQueue(c,latest);}running=false;report.accept("Task timed out; later tasks remain queued.");}},30000);
+  MAIN.postDelayed(()->{if(token==generation&&running){JSONArray latest=readQueue(c);int at=find(latest,id);if(at>=0){try{latest.getJSONObject(at).put("state","failed").put("result","No completion callback before timeout.");}catch(Exception ignored){}saveQueue(c,latest);}running=false;generation++;report.accept("Task timed out; later tasks remain queued.");if(firstPending(readQueue(c))>=0&&!paused&&!readPaused(c))MAIN.postDelayed(()->runNext(c,report),700);else FridayBackgroundService.notifyQueueFinished(c);}},30000);
  }
  static String status(Context c){
   JSONArray a=readQueue(c);int pending=0,complete=0,failed=0,active=0;StringBuilder out=new StringBuilder("FRIDAY background queue\n");
