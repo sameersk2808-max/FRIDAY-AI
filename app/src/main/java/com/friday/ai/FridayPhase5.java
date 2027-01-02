@@ -148,7 +148,7 @@ final class FridayPhase5 {
 
   String term = null;
   Matcher afterSearch = Pattern.compile(
-    "(?is).*?\\b(?:search|find)\\s+(?:for\\s+)?([\\p{L}\\p{N}][\\p{L}\\p{N} _-]{0,80}?)(?=\\s+(?:in\\s+)?images?\\b|images?లోకి|[.!?,]|$).*"
+    "(?is).*?\\b(?:search|find)\\s+(?:for\\s+)?(?:images?\\s+for\\s+)?([\\p{L}\\p{N}][\\p{L}\\p{N} _-]{0,80}?)(?=\\s+(?:(?:and\\s+)?(?:download|save|set|put|make)\\b|(?:in\\s+)?images?\\b)|images?లోకి|[.!?,]|$).*"
   ).matcher(command);
   if (afterSearch.matches()) term = afterSearch.group(1).trim();
 
@@ -159,7 +159,9 @@ final class FridayPhase5 {
    ).matcher(command);
    if (beforeSearch.matches()) term = beforeSearch.group(1).trim();
   }
-  if (term != null) term = term.replaceAll("(?i)\\s+(?:and\\s+)?go(?:\\s+to)?$", "").trim();
+  if (term != null) term = term
+    .replaceAll("(?i)\\s+(?:and\\s+)?(?:download|save|set|put|make)\\b.*$", "")
+    .replaceAll("(?i)\\s+(?:and\\s+)?go(?:\\s+to)?$", "").trim();
 
   if (term == null || term.isEmpty()) {
    reply.accept("Image-and-wallpaper task detected, but I could not identify the image search term. Please say the image name.");
