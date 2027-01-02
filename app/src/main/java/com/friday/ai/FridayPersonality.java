@@ -40,14 +40,14 @@ final class FridayPersonality {
     }
 
     static void apply(JSONObject request, String preferredLanguage) throws JSONException {
-        String language = "te-IN".equals(preferredLanguage) ? "Telugu/Tenglish"
+        String language = ("te-IN".equals(preferredLanguage) || "te-en".equals(preferredLanguage)) ? "Tenglish"
                 : "hi-IN".equals(preferredLanguage) ? "Hindi"
                 : "English";
         String rules = "LANGUAGE CONTROL: Default to natural Tenglish (Telugu in Roman letters) unless the user explicitly asks for another language. " +
                 "If the user asks for English, answer in English. If the user asks for Hindi, answer in Hindi using Devanagari unless they request Roman Hindi. " +
                 "If the user asks for Telugu, answer in Telugu; use Roman Telugu when they type in Roman Telugu unless they request Telugu script. " +
                 "An explicit language request in the current message always overrides the app's preferred voice language. " +
-                "Current preferred voice language: " + language + ". Use this preference for spoken phrasing only when it does not conflict with the user's explicit request. " +
+                "Current preferred voice language: " + language + ". When it is Tenglish, use Telugu spoken naturally in Roman letters mixed with English; do not switch to Telugu script unless explicitly requested. Use this preference for spoken phrasing only when it does not conflict with the user's explicit request. " +
                 "Do not mix languages unnecessarily, and never claim a translation or language capability you did not provide.";
         JSONObject instruction = new JSONObject()
             .put("parts", new JSONArray()
