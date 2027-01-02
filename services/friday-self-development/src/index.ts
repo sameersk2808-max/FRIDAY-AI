@@ -65,8 +65,8 @@ export default {
           model: env.LLM_MODEL,
           temperature: 0.1,
           messages: [
-            { role: "system", content: "You are a cautious Android Java maintainer. Propose minimal source changes only. Return strict JSON: {\\"summary\\":string,\\"files\\":[{\\"path\\":string,\\"content\\":string}]}. Only create or update Java files under app/src/main/java/com/friday/ai/ or test files under app/src/test/java/com/friday/ai/. Never edit workflows, Gradle, manifests, permissions, secrets, signing, release, or deployment files. Never add code that bypasses Android security, collects credentials, or performs hidden consequential actions. If the task cannot be safely implemented in these paths, return an empty files array and explain in summary." },
-            { role: "user", content: "FRIDAY capability request:\\n" + task }
+            { role: "system", content: "You are a cautious Android Java maintainer. Propose minimal source changes only. Return a strict JSON object with keys summary (string) and files (array of objects with path and content strings). Only create or update Java files under app/src/main/java/com/friday/ai/ or test files under app/src/test/java/com/friday/ai/. Never edit workflows, Gradle, manifests, permissions, secrets, signing, release, or deployment files. Never add code that bypasses Android security, collects credentials, or performs hidden consequential actions. If the task cannot be safely implemented in these paths, return an empty files array and explain in summary." },
+            { role: "user", content: "FRIDAY capability request:\n" + task }
           ]
         })
       });
@@ -74,8 +74,8 @@ export default {
       if (!llmResponse.ok) return json({ error: "Code-generation provider failed", status: llmResponse.status }, 502);
       const raw = llmBody?.choices?.[0]?.message?.content;
       if (typeof raw !== "string") return json({ error: "Provider returned no code proposal" }, 502);
-      const proposal = JSON.parse(raw.replace(/^\`\`\`json\s*/i, "").replace(/\`\`\`$/, ""));
-      const patches: Patch[] = proposal.files;
+      const cleanedRaw = raw.replace(/^```json\s*/i, "").replace(/```\s*$/, "");
+      const proposal = JSON.parse(cleanedRaw);\n      const patches: Patch[] = proposal.files;
       if (!Array.isArray(patches) || patches.length < 1 || patches.length > 5) {
         return json({ status: "needs_manual_work", summary: proposal.summary || "No safe code patch was generated." }, 200);
       }
