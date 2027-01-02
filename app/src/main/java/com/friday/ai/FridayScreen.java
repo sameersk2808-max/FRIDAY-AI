@@ -122,7 +122,7 @@ public final class FridayScreen {
   }
   if(q.matches("(?i)^(stop|end|disable|turn off) (screen sharing|screen share|live screen sharing)$")){
    MainActivity activity=MainActivity.current;
-   if(activity!=null)activity.runOnUiThread(()->{activity.stopService(new android.content.Intent(activity,FridayVision.class));activity.visionOn=false;});
+   if(activity!=null)activity.runOnUiThread(()->{activity.stopService(new android.content.Intent(activity,FridayRemoteShare.class));activity.stopService(new android.content.Intent(activity,FridayVision.class));activity.visionOn=false;});
    reply.accept("Stopping FRIDAY screen sharing.");return true;
   }
   if(q.matches("(?i)^(describe (the )?(screen|this screen)|what is on (my |the )?screen|read (the |my )?screen)$")){describe(reply);return true;}
