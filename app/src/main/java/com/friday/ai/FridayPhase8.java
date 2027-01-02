@@ -51,7 +51,7 @@ final class FridayPhase8 {
  }
  private static JSONArray read(Context c){try{return new JSONArray(c.getSharedPreferences(PREF,0).getString(KEY,"[]"));}catch(Exception e){return new JSONArray();}}
  private static String nextTask(Context c){
-  try{JSONArray a=new JSONArray(FridayDailyIntelligence.getTasks());long now=System.currentTimeMillis(),best=Long.MAX_VALUE;String title=null;
+  try{JSONArray a=new JSONArray(FridayDailyIntelligence.getTasks(c));long now=System.currentTimeMillis(),best=Long.MAX_VALUE;String title=null;
    for(int i=0;i<a.length();i++){JSONObject o=a.optJSONObject(i);if(o==null)continue;long when=o.optLong("when",0);if(when>=now&&when<best&&!o.optString("title").trim().isEmpty()){best=when;title=o.optString("title");}}
    if(title==null)return "No upcoming task is saved. You can add one in Prepare Tomorrow.";
    return "Your next saved task is "+title+" at "+DateFormat.getTimeInstance(DateFormat.SHORT).format(new Date(best))+".";
