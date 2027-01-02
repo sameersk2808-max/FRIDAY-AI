@@ -573,6 +573,6 @@ String memoryCommand=s.trim();String memoryQuery=memoryCommand.toLowerCase(Local
   }).start();
  }
  @JavascriptInterface public boolean isDevicePaired(){try{return !FridaySecureStore.readDeviceToken(this).isEmpty();}catch(Exception e){return false;}}
- @JavascriptInterface public void unpairDevice(){FridaySecureStore.clearDeviceToken(this);reply("This device's saved pairing credential was cleared.");}
+ @JavascriptInterface public void unpairDevice(){FridaySecureStore.clearDeviceToken(this);getSharedPreferences("friday_pairing",MODE_PRIVATE).edit().remove("service_url").apply();reply("This device's saved pairing credential was cleared.");}
 
 }
