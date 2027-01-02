@@ -53,3 +53,7 @@ Commands include: "save note ...", "show notes", "my plan for today", "what is m
 Commands include: "show system info", "show activity logs", "export activity logs", and "open diagnostics".
 
 These phases are integrated into the MainActivity command router. Build and device validation are still required; Android permissions, installed apps, provider availability, and OS background restrictions affect runtime behavior.
+
+
+### Natural-language task chaining: image download and lock-screen wallpaper
+FRIDAY's Gemini planner can map a compound request into validated steps, download and verify a first matching image result, then apply the latest verified image to the lock screen. Android/device testing is still required; image ranking is a basic first-result implementation, not a guarantee of subjective "best" image selection.
