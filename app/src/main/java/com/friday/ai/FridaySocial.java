@@ -19,6 +19,9 @@ public final class FridaySocial {
   m=java.util.regex.Pattern.compile("(?i)^(?:open instagram profile|open profile on instagram) @?([a-z0-9._]{1,30})$").matcher(q);
   if(m.matches()){openUrl(activity,"https://www.instagram.com/"+m.group(1)+"/","com.instagram.android",reply,"Instagram profile opened. Review it in Instagram.");return true;}
   if(lower.matches("^(?:open|launch|start) instagram and (?:copy|get) (?:the )?(?:first|1st) reel (?:link|url)$")||lower.matches("^(?:copy|get) (?:the )?(?:first|1st) instagram reel (?:link|url)$")){launch(activity,"com.instagram.android","Instagram",x->{reply.accept("Instagram opened. FRIDAY is looking for the first visible Reel and its Copy link option.");FridayAccess service=FridayAccess.active;if(service==null){reply.accept("Enable FRIDAY Accessibility. The Reel link was not copied.");return;}service.copyFirstInstagramReelLink(reply);});return true;}
+  if(lower.matches("^(?:open|launch|start) instagram and (?:copy|get) (?:the )?link of (?:the )?(?:first|1st) reel$")||lower.matches("^(?:copy|get) (?:the )?link of (?:the )?(?:first|1st) instagram reel$")||lower.matches("^(?:copy|get) (?:the )?(?:first|1st) reel link$")){launch(activity,"com.instagram.android","Instagram",x->{FridayAccess service=FridayAccess.active;if(service==null){reply.accept("Enable FRIDAY Accessibility. The Reel link was not copied.");return;}service.copyFirstInstagramReelLink(reply);});return true;}
+  if(lower.matches("^(?:open )?whatsapp and (?:put|set|share) (?:my )?latest photo (?:in|to) (?:my )?status$")||lower.matches("^(?:put|set|share) (?:my )?latest photo (?:in|to) (?:my )?whatsapp status$")){shareLatestPhoto(activity,"whatsapp",reply);return true;}
+  if(lower.matches("^(?:open )?instagram and (?:put|set|share) (?:my )?latest photo (?:in|to) (?:my )?story$")||lower.matches("^(?:put|set|share) (?:my )?latest photo (?:in|to) (?:my )?instagram story$")){shareLatestPhoto(activity,"instagram",reply);return true;}
   if(lower.matches("^(open|launch|start) instagram$")){launch(activity,"com.instagram.android","Instagram",reply);return true;}
   if(lower.matches("^(open|launch|start) youtube$")){launch(activity,"com.google.android.youtube","YouTube",reply);return true;}
   if(lower.matches("^(next reel|next instagram reel|scroll to next reel)$")){gesture("com.instagram.android","next",reply,"Moving to the next Reel.","Could not control the current Instagram screen. Keep a Reel open and enable FRIDAY Accessibility.");return true;}
@@ -43,6 +46,46 @@ public final class FridaySocial {
   if(m.matches()){activity.askAI("Prepare an Instagram "+m.group(2).toLowerCase(Locale.ROOT)+" for: "+m.group(3)+". Give me a concise draft only; do not publish anything.");return true;}
   if(lower.matches("^(create|start) instagram post$")){launch(activity,"com.instagram.android","Instagram",reply);reply.accept("Choose the media in Instagram. Review everything before publishing.");return true;}
   return false;
+ }
+ private static void shareLatestPhoto(Activity activity,String target,Consumer<String> reply){
+  if(android.os.Build.VERSION.SDK_INT>=23){
+   String permission=android.os.Build.VERSION.SDK_INT>=33?android.Manifest.permission.READ_MEDIA_IMAGES:android.Manifest.permission.READ_EXTERNAL_STORAGE;
+   if(activity.checkSelfPermission(permission)!=android.content.pm.PackageManager.PERMISSION_GRANTED){
+    activity.requestPermissions(new String[]{permission},781);
+    reply.accept("Please allow FRIDAY access to photos, then repeat the command. No photo was shared.");
+    return;
+   }
+  }
+  android.database.Cursor cursor=null;
+  try{
+   android.net.Uri collection=android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI;
+   String[] projection={android.provider.MediaStore.Images.Media._ID};
+   cursor=activity.getContentResolver().query(collection,projection,null,null,android.provider.MediaStore.Images.Media.DATE_ADDED+" DESC");
+   if(cursor==null||!cursor.moveToFirst()){reply.accept("No photo was found in Gallery. Nothing was shared.");return;}
+   long id=cursor.getLong(cursor.getColumnIndexOrThrow(android.provider.MediaStore.Images.Media._ID));
+   android.net.Uri photo=android.content.ContentUris.withAppendedId(collection,id);
+   Intent intent;
+   if("instagram".equals(target)){
+    intent=new Intent("com.instagram.share.ADD_TO_STORY");
+    intent.setDataAndType(photo,"image/*");
+    intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+    intent.putExtra(Intent.EXTRA_STREAM,photo);
+   }else{
+    intent=new Intent(Intent.ACTION_SEND);
+    intent.setType("image/*");
+    intent.putExtra(Intent.EXTRA_STREAM,photo);
+    intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+    intent.setPackage("com.whatsapp");
+   }
+   if(intent.resolveActivity(activity.getPackageManager())==null){
+    reply.accept(("instagram".equals(target)?"Instagram Story":"WhatsApp sharing")+" is unavailable. Check that the app is installed and updated.");
+    return;
+   }
+   activity.startActivity(intent);
+   reply.accept("Latest Gallery photo opened in "+("instagram".equals(target)?"Instagram Story editor":"WhatsApp share screen")+". Review the photo and choose Share/Status yourself; FRIDAY will not publish it automatically.");
+  }catch(SecurityException e){reply.accept("Photo access was denied. Allow photo access in Android settings and try again.");}
+  catch(Exception e){reply.accept("Could not prepare the latest Gallery photo for sharing. Nothing was published.");}
+  finally{if(cursor!=null)cursor.close();}
  }
  private static void openInstagramSearch(MainActivity a,String term,Consumer<String> reply){
   String url="https://www.instagram.com/explore/search/keyword/?q="+android.net.Uri.encode(term);
