@@ -51,33 +51,26 @@ final class FridayTaskRunner {
    return;
   }
   final boolean[] callbackUsed={false};
+  final int[] retryCount={0};
   Consumer<String> result=message->{
    if(callbackUsed[0])return;
    callbackUsed[0]=true;
    String response=message==null?"No response returned.":message.trim();
    report.append("   Action response: ").append(response).append("\n");
    if(isFailure(response)){
-    report.append("   Stopped: the action reported a failure or an unverified result.\n");
+    if(retryCount[0] == 0 && safeToRetry(step)){
+     retryCount[0]++;
+     report.append("   First attempt failed. Retrying this safe app-launch command once.\\n");
+     callbackUsed[0]=false;
+     if(dispatchStep(context,step,result))return;
+    }
+    report.append("   Stopped: action failed after the allowed retry, or the command is not safe to repeat.\\n");
     reply.accept(report.toString());
     return;
    }
    MAIN.postDelayed(()->settleAndContinue(context,steps,index,report,reply,before,SystemClockNow()),900L);
   };
-  boolean accepted=false;
-  String low=step.toLowerCase(Locale.ROOT);
-  if(low.matches("^open .+ and search(?: for)? .+$")||low.matches("^search .+ in (youtube|chrome|google|play store|maps)$")){
-   accepted=FridayAccess.executeRankedSearch(context,step,result);
-  }
-  if(!accepted && MainActivity.current!=null)accepted=FridaySocial.route(MainActivity.current,step,result);
-  if(!accepted && MainActivity.current!=null)accepted=FridayDailyTools.route(MainActivity.current,step,result);
-  if(!accepted && MainActivity.current!=null)accepted=FridayLiveInfo.route(MainActivity.current,step,result);
-  if(!accepted && MainActivity.current!=null)accepted=FridayMailTools.route(MainActivity.current,step,result);
-  if(!accepted)accepted=FridayPhase8.handle(context,step,result);
-  if(!accepted)accepted=FridayPhase6.handle(context,step,result);
-  if(!accepted)accepted=FridayPhase5.handle(context,step,result);
-  if(!accepted)accepted=FridayWallpaper.handle(context,step,result);
-  if(!accepted)accepted=FridayPhase3.handle(context,step,result);
-  if(!accepted)accepted=FridayScreen.route(step,result);
+  boolean accepted=dispatchStep(context,step,result);
   if(!accepted){
    report.append("   Unsupported step; stopped without executing later steps.\n");
    reply.accept(report.toString());
@@ -93,6 +86,27 @@ final class FridayTaskRunner {
   }
  }
 
+ private static boolean safeToRetry(String step){
+  String value=step==null?"":step.trim().toLowerCase(Locale.ROOT);
+  return value.matches("^open [a-z0-9 ._-]{1,60}(?: app)?$") && !value.contains("message") && !value.contains("call") && !value.contains("status") && !value.contains("story");
+ }
+
+ private static boolean dispatchStep(Context context,String step,Consumer<String> result){
+  String low=step.toLowerCase(Locale.ROOT);
+  boolean accepted=false;
+  if(low.matches("^open .+ and search(?: for)? .+$")||low.matches("^search .+ in (youtube|chrome|google|play store|maps)$")) accepted=FridayAccess.executeRankedSearch(context,step,result);
+  if(!accepted && MainActivity.current!=null)accepted=FridaySocial.route(MainActivity.current,step,result);
+  if(!accepted && MainActivity.current!=null)accepted=FridayDailyTools.route(MainActivity.current,step,result);
+  if(!accepted && MainActivity.current!=null)accepted=FridayLiveInfo.route(MainActivity.current,step,result);
+  if(!accepted && MainActivity.current!=null)accepted=FridayMailTools.route(MainActivity.current,step,result);
+  if(!accepted)accepted=FridayPhase8.handle(context,step,result);
+  if(!accepted)accepted=FridayPhase6.handle(context,step,result);
+  if(!accepted)accepted=FridayPhase5.handle(context,step,result);
+  if(!accepted)accepted=FridayWallpaper.handle(context,step,result);
+  if(!accepted)accepted=FridayPhase3.handle(context,step,result);
+  if(!accepted)accepted=FridayScreen.route(step,result);
+  return accepted;
+ }
  private static long SystemClockNow(){return android.os.SystemClock.uptimeMillis();}
 
  private static void settleAndContinue(Context context,List<String> steps,int[] index,StringBuilder report,Consumer<String> reply,ScreenState before,long started){
