@@ -112,6 +112,17 @@ public final class FridayScreen {
  }
 \n static boolean route(String command,Consumer<String> reply){
   String q=command.trim().replaceAll("\\s+"," ");
+  java.util.regex.Matcher sessionStart=java.util.regex.Pattern.compile("(?i)^start screen session(?: for (10|30|60) minutes?)?$").matcher(q);
+  if(sessionStart.matches()){MainActivity a=MainActivity.current;if(a==null){reply.accept("Open FRIDAY to start a screen session.");return true;}if(FridayVision.active){reply.accept("A screen session is already active.");return true;}int mins=sessionStart.group(1)==null?30:Integer.parseInt(sessionStart.group(1));FridayVision.requestedDurationMs=mins*60L*1000L;a.toggleVision();reply.accept("Requesting screen permission for a "+mins+" minute session.");return true;}
+  if(q.matches("(?i)^pause screen session$|^resume screen session$|^stop screen session$")){
+   if(!FridayVision.active){reply.accept("No screen session is active.");return true;}String action=q.toLowerCase(Locale.ROOT).startsWith("pause")?"pause":q.toLowerCase(Locale.ROOT).startsWith("resume")?"resume":"stop";MainActivity a=MainActivity.current;if(a!=null){a.startService(new android.content.Intent(a,FridayVision.class).setAction(action));if(action.equals("stop"))a.setScreenKeepAwake(false);}if(action.equals("stop"))FridayVision.requestedDurationMs=0;reply.accept("Screen session "+action+" requested.");return true;
+  }
+  if(q.matches("(?i)^mute (?:the )?microphone$|^mute mic$|^unmute (?:the )?microphone$|^unmute mic$")){
+   if(!FridayVoice.active){reply.accept("FRIDAY voice service is not active.");return true;}boolean mute=q.toLowerCase(Locale.ROOT).startsWith("mute");MainActivity a=MainActivity.current;if(a!=null)a.startService(new android.content.Intent(a,FridayVoice.class).setAction(mute?FridayVoice.MUTE:FridayVoice.UNMUTE));reply.accept(mute?"Microphone muted.":"Microphone unmuted.");return true;
+  }
+  if(q.matches("(?i)^(keep screen awake|prevent screen sleep)$")){MainActivity a=MainActivity.current;if(a==null){reply.accept("Open FRIDAY first.");return true;}a.setScreenKeepAwake(true);reply.accept("Screen will stay awake while FRIDAY is open.");return true;}
+  if(q.matches("(?i)^(allow screen sleep|stop keeping screen awake)$")){MainActivity a=MainActivity.current;if(a!=null)a.setScreenKeepAwake(false);reply.accept("Normal screen timeout restored.");return true;}
+  if(q.matches("(?i)^press enter$|^hit enter$")){FridayAccess a=FridayAccess.active;AccessibilityNodeInfo root=a==null?null:a.getRootInActiveWindow();AccessibilityNodeInfo field=root==null?null:root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);boolean ok=field!=null&&field.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.getId());reply.accept(ok?"Enter key action sent.":"No focused field accepted Enter.");return true;}
   if(q.matches("(?i)^(show|enable|turn on) (ai )?(screen )?(annotations|labels)$|^annotate (the )?(screen|this screen)$")){
    FridayAccess a=FridayAccess.active;
    if(a==null){reply.accept("Enable FRIDAY Accessibility first.");return true;}
