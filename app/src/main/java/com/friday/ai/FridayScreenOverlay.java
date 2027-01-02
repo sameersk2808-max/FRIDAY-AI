@@ -76,7 +76,7 @@ final class FridayScreenOverlay {
                 p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(3);p.setColor(Color.CYAN);
                 for(Item item:items){c.drawRect(item.bounds,p);p.setStyle(Paint.Style.FILL);p.setTextSize(26);p.setTypeface(Typeface.DEFAULT_BOLD);c.drawText(item.label,item.bounds.left,Math.max(28,item.bounds.top-8),p);p.setStyle(Paint.Style.STROKE);}
                 p.setColor(Color.YELLOW);p.setStrokeWidth(5);
-                for(Mark m:marks){if(m.kind==1){Rect b=new Rect(m.a);b.inset(-12,-12);c.drawOval(b,p);}else{float x1=m.a.exactCenterX(),y1=m.a.exactCenterY(),x2=m.b.exactCenterX(),y2=m.b.exactCenterY();c.drawLine(x1,y1,x2,y2,p);float angle=(float)Math.atan2(y2-y1,x2-x1),len=24;float ax=(float)(x2-len*Math.cos(angle-Math.PI/6)),ay=(float)(y2-len*Math.sin(angle-Math.PI/6)),bx=(float)(x2-len*Math.cos(angle+Math.PI/6)),by=(float)(y2-len*Math.sin(angle+Math.PI/6));c.drawLine(x2,y2,ax,ay,p);c.drawLine(x2,y2,bx,by,p);}}
+                for(Mark m:marks){if(m.kind==1){Rect b=new Rect(m.a);b.inset(-12,-12);c.drawOval(new android.graphics.RectF(b),p);}else{float x1=m.a.exactCenterX(),y1=m.a.exactCenterY(),x2=m.b.exactCenterX(),y2=m.b.exactCenterY();c.drawLine(x1,y1,x2,y2,p);float angle=(float)Math.atan2(y2-y1,x2-x1),len=24;float ax=(float)(x2-len*Math.cos(angle-Math.PI/6)),ay=(float)(y2-len*Math.sin(angle-Math.PI/6)),bx=(float)(x2-len*Math.cos(angle+Math.PI/6)),by=(float)(y2-len*Math.sin(angle+Math.PI/6));c.drawLine(x2,y2,ax,ay,p);c.drawLine(x2,y2,bx,by,p);}}
                 if(cursorVisible){p.setColor(Color.MAGENTA);c.drawCircle(cursorX,cursorY,25,p);c.drawLine(cursorX-38,cursorY,cursorX+38,cursorY,p);c.drawLine(cursorX,cursorY-38,cursorX,cursorY+38,p);}
             }
         }};
