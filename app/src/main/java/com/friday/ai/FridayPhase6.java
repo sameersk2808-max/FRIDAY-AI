@@ -29,7 +29,8 @@ final class FridayPhase6 {
   if(low.matches("^(pause|pause tasks|pause background tasks)$")){paused=true;savePaused(c,true);reply.accept("Background task queue paused.");return true;}
   if(low.matches("^(resume|resume tasks|resume background tasks)$")){paused=false;savePaused(c,false);start(c);reply.accept("Background task queue resumed.");return true;}
   if(low.matches("^(cancel tasks|cancel all tasks|clear task queue)$")){generation++;running=false;paused=false;saveQueue(c,new JSONArray());savePaused(c,false);c.stopService(new Intent(c,FridayBackgroundService.class));reply.accept("Pending FRIDAY tasks cancelled and queue cleared.");return true;}
-  if(low.matches("^(task status|background task status|show task queue)$")){reply.accept(status(c));return true;}\n  if(low.matches("^(retry failed tasks|retry failed)$")){reply.accept(retryFailed(c));start(c);return true;}
+  if(low.matches("^(task status|background task status|show task queue)$")){reply.accept(status(c));return true;}
+  if(low.matches("^(retry failed tasks|retry failed)$")){reply.accept(retryFailed(c));start(c);return true;}
   java.util.regex.Matcher add=java.util.regex.Pattern.compile("(?i)^(?:queue task|add background task|run in background) (.+)$").matcher(q);
   if(add.matches()){String command=add.group(1).trim();if(command.isEmpty()){reply.accept("Task is empty.");return true;}enqueue(c,command);reply.accept("Task added to the persistent background queue. "+status(c));return true;}
   if(low.matches("^(tap|click) .+$")){String label=q.replaceFirst("(?i)^(tap|click)\\s+","");reply.accept(tap(label));return true;}
