@@ -4,13 +4,11 @@ import android.app.DownloadManager;
 import android.content.Context;
 import android.net.Uri;
 import android.os.Environment;
-import android.webkit.MimeTypeMap;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.net.URLDecoder;
-import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 import java.util.function.Consumer;
 import java.util.regex.Matcher;
@@ -28,7 +26,7 @@ final class FridayPhase5 {
 
   // Explicit first-image download requests are handled before the browse-only image-search route.
   Matcher firstImage = Pattern.compile(
-   "(?i)^(?:(?:open\\s+)?chrome\\s+and\\s+)?(?:search|find)\\s+(?:for\\s+)?(.+?)\\s+(?:and\\s+)?(?:download|save)\\s+(?:the\\s+)?(?:first|1st)\\s+(?:image|photo)$"
+   "(?i)^(?:(?:open\\s+)?chrome\\s+and\\s+)?(?:search|find)\\s+(?:for\\s+)?(.+?)\\s+(?:and\\s+)?(?:download|save)\\s+(?:(?:the\\s+)?(?:first|1st)\\s+)?(?:image|photo)$"
   ).matcher(q);
   if (!firstImage.matches()) {
    firstImage = Pattern.compile(
@@ -131,7 +129,7 @@ final class FridayPhase5 {
    String host = u.getHost();
    return "https".equalsIgnoreCase(u.getScheme()) && host != null &&
      !host.equalsIgnoreCase("localhost") && !host.endsWith(".local") &&
-     !host.matches("(?i)\\\\d{1,3}(\\\\.\\\\d{1,3}){3}");
+     !host.matches("(?i)\\d{1,3}(\\.\\d{1,3}){3}");
   } catch (Exception e) { return false; }
  }
 
