@@ -395,6 +395,9 @@ String memoryCommand=s.trim();String memoryQuery=memoryCommand.toLowerCase(Local
  if(command.matches("^(enable|open|setup) notification (reading|reader|access)$|^read notifications aloud$")){getSharedPreferences("friday_notifications",MODE_PRIVATE).edit().putBoolean("read_aloud",true).putBoolean("suggest_reply",true).apply();try{startActivity(new Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS"));reply("Enable FRIDAY Notification Reader in Android Notification Access. Notification reading will start after you allow it.");}catch(Exception e){reply("Could not open Notification Access settings.");}return true;}
 
  String v=q.toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N} ]"," ").replaceAll("\\s+"," ").trim();
+ // Speech recognition can hear "turn on" as "tourn in"; normalize this
+ // common transcription before matching the flashlight command.
+ v=v.replaceFirst("(?i)^tourn\\s+in\\s+", "turn on ");
  if(v.matches("^(turn on|switch on|enable|on) (the )?(flashlight|torch)$|^(flashlight|torch) on$")){
   if(android.os.Build.VERSION.SDK_INT>=23){
    if(android.os.Build.VERSION.SDK_INT>=23&&checkSelfPermission(android.Manifest.permission.CAMERA)!=android.content.pm.PackageManager.PERMISSION_GRANTED){requestPermissions(new String[]{android.Manifest.permission.CAMERA},45);reply("Allow camera permission to control the flashlight.");return true;}
@@ -406,6 +409,23 @@ String memoryCommand=s.trim();String memoryQuery=memoryCommand.toLowerCase(Local
  }
  if(v.matches("^(open|launch|start) (the )?(camera|camera app)$")){
   try{Intent camera=new Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE);if(camera.resolveActivity(getPackageManager())!=null){startActivity(camera);reply("Opening camera.");}else reply("No camera app is available.");}catch(Exception e){reply("Could not open camera.");}return true;
+ }
+ if(v.matches("^(turn on|switch on|enable) (the )?wifi$|^(wifi|wi fi) on$")){
+  FridayAccess a=FridayAccess.active;
+  boolean ok=a!=null&&a.control("open quick settings");
+  if(ok)reply("Quick Settings opened. Tap the Wi-Fi tile to turn it on; Android does not allow FRIDAY to silently toggle Wi-Fi.");
+  else try{startActivity(new Intent(android.provider.Settings.ACTION_WIFI_SETTINGS));reply("Wi-Fi settings opened. Turn Wi-Fi on there.");}catch(Exception e){reply("Could not open Wi-Fi settings.");}
+  return true;
+ }
+ if(v.matches("^(turn on|switch on|enable) (the )?mobile data$|^(mobile data|data) on$")){
+  try{startActivity(new Intent(android.provider.Settings.ACTION_WIRELESS_SETTINGS));reply("Wireless settings opened. Turn Mobile data on there; Android restricts direct toggling for ordinary apps.");}
+  catch(Exception e){reply("Could not open mobile network settings.");}
+  return true;
+ }
+ if(v.matches("^(turn on|switch on|enable) (the )?(airplane|flight) mode$|^(airplane|flight) mode on$")){
+  try{startActivity(new Intent(android.provider.Settings.ACTION_AIRPLANE_MODE_SETTINGS));reply("Airplane Mode settings opened. Review and switch it on there; Android blocks silent changes by ordinary apps.");}
+  catch(Exception e){reply("Could not open Airplane Mode settings.");}
+  return true;
  }
  if(v.matches("^(open|show) (the )?(quick settings|quick panel|control center)$")){
   FridayAccess a=FridayAccess.active;boolean ok=a!=null&&a.control("open quick settings");reply(ok?"Opening Quick Settings.":"Quick Settings action failed. Enable FRIDAY Accessibility and try again.");return true;
