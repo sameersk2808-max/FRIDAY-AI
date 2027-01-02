@@ -23,6 +23,7 @@ final class FridayTaskRunner {
  static boolean handle(Context context,String command,Consumer<String> reply){
   if(command==null)return false;
   command=FridayPhase11.normalize(command);
+  if(command.matches("(?i)^(?:open\\s+)?(youtube|chrome|google|spotify|play\\s*store|maps)\\s+(?:and\\s+)?(?:search|find)(?:\\s+(?:for|about))?\\s+.+?\\s+(?:and\\s+)?(?:open|play)\\s+(?:the\\s+)?(?:first|1st|second|2nd|third|3rd)\\s+(?:result|video|link|song|app|place)$"))return FridayAccess.executeRankedSearch(context,command,reply);
   String[] raw=command.trim().split("(?i)\\s+(?:and\\s+)?then\\s+");
   if(raw.length<2)return false;
   if(raw.length>MAX_STEPS){reply.accept("Task chain is too long; maximum is "+MAX_STEPS+" steps.");return true;}
