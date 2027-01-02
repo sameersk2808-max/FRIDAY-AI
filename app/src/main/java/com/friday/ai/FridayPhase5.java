@@ -37,7 +37,15 @@ final class FridayPhase5 {
    String term = firstImage.group(1).trim();
    if (term.isEmpty()) { reply.accept("Tell me what image to search for."); return true; }
    final String searchTerm = term;
-   reply.accept("Searching image results and checking the first image for: " + searchTerm);
+   Uri searchUri = Uri.parse(GOOGLE_IMAGES + Uri.encode(searchTerm));
+   try {
+    context.startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW, searchUri)
+      .setPackage("com.android.chrome").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));
+   } catch (Exception chromeMissing) {
+    try { context.startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW, searchUri)
+      .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Exception ignored) {}
+   }
+   reply.accept("Opened Google Images in Chrome; FRIDAY is identifying and downloading the first direct image result for: " + searchTerm);
    new Thread(() -> {
     String imageUrl = findFirstImage(searchTerm);
     if (imageUrl == null) {
