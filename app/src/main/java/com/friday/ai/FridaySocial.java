@@ -25,6 +25,13 @@ public final class FridaySocial {
   if(lower.matches("^(like this (reel|post)|like current instagram (reel|post))$")){confirmAction(activity,"Like this Instagram item?","like","com.instagram.android",reply);return true;}
   if(lower.matches("^(save this (reel|post)|save current instagram (reel|post))$")){confirmAction(activity,"Save this Instagram item?","save","com.instagram.android",reply);return true;}
   if(lower.matches("^(open comments|show comments)$")){clickAction("com.instagram.android","comment",reply,"Opening comments.","Could not identify a unique Comments control on the current Instagram screen.");return true;}
+  if(lower.matches("^(open|show) instagram comments$")){clickAction("com.instagram.android","comment",reply,"Opening Instagram comments.","Could not identify a unique Comments control on the current Instagram screen.");return true;}
+  if(lower.matches("^(open|show) youtube comments$")){clickAction("com.google.android.youtube","comment",reply,"Opening YouTube comments.","Could not identify a unique Comments control on the current YouTube screen.");return true;}
+  m=java.util.regex.Pattern.compile("(?i)^(?:draft|prepare|write) (?:an? )?instagram dm to @?([a-z0-9._]{1,30}) (?:saying|that says|: )(.+)$").matcher(q);
+  if(m.matches()){String user=m.group(1),message=m.group(2).trim();activity.askAI("Prepare a respectful, concise Instagram direct message to @"+user+" using this intent: "+message+". Return only a draft. Do not send or publish it.");reply.accept("Preparing a DM draft for @"+user+". Nothing will be sent.");openUrl(activity,"https://www.instagram.com/"+user+"/","com.instagram.android",x->{},"");return true;}
+  m=java.util.regex.Pattern.compile("(?i)^(?:draft|prepare|write) (?:a )?youtube comment (?:for|about) (.+)$").matcher(q);
+  if(m.matches()){activity.askAI("Prepare one concise, relevant YouTube comment about: "+m.group(1)+". Return only a draft. Do not post it.");return true;}
+
   if(lower.matches("^(pause|pause the) (youtube )?(video|playback)$")){media(activity,KeyEvent.KEYCODE_MEDIA_PAUSE,reply,"Pause requested.","Could not send the pause command.");return true;}
   if(lower.matches("^(resume|play|resume the|play the) (youtube )?(video|playback)$")){media(activity,KeyEvent.KEYCODE_MEDIA_PLAY,reply,"Play requested.","Could not send the play command.");return true;}
   if(lower.matches("^(next|skip) (youtube )?(video|track)$")){media(activity,KeyEvent.KEYCODE_MEDIA_NEXT,reply,"Next media requested.","Could not send the next command.");return true;}
