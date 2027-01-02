@@ -70,6 +70,10 @@ final class FridayTaskRunner {
   }
   if(!accepted && MainActivity.current!=null)accepted=FridaySocial.route(MainActivity.current,step,result);
   if(!accepted && MainActivity.current!=null)accepted=FridayDailyTools.route(MainActivity.current,step,result);
+  if(!accepted && MainActivity.current!=null)accepted=FridayLiveInfo.route(MainActivity.current,step,result);
+  if(!accepted && MainActivity.current!=null)accepted=FridayMailTools.route(MainActivity.current,step,result);
+  if(!accepted)accepted=FridayPhase8.handle(context,step,result);
+  if(!accepted)accepted=FridayPhase6.handle(context,step,result);
   if(!accepted)accepted=FridayPhase5.handle(context,step,result);
   if(!accepted)accepted=FridayWallpaper.handle(context,step,result);
   if(!accepted)accepted=FridayPhase3.handle(context,step,result);
