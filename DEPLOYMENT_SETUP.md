@@ -34,7 +34,6 @@ npx wrangler secret put GITHUB_TOKEN
 npx wrangler secret put LLM_API_KEY
 npx wrangler secret put LLM_BASE_URL
 npx wrangler secret put LLM_MODEL
-npx wrangler secret put FRIDAY_SERVICE_TOKEN
 ```
 
 Use a GitHub token restricted to this repository with the minimum permissions needed to create branches and pull requests. The LLM base URL must be the provider's API base, and the model must be available to that key.
