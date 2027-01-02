@@ -178,7 +178,6 @@ final class FridayPhase5 {
      .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
      .setDestinationInExternalPublicDir(Environment.DIRECTORY_PICTURES, "FRIDAY/" + name);
    long downloadId = manager.enqueue(request);
-   reply.accept("Image download started. FRIDAY is checking Android's download result.");
    verifyDownload(manager, downloadId, title, SystemClock.uptimeMillis(), reply);
   } catch (Exception e) { reply.accept("Could not start the image download. The result may block direct downloads."); }
  }
