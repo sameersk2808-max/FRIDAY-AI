@@ -1,7 +1,7 @@
 name: Build Android APK
 on:
   push:
-    branches: [main, joyride-missing-features]
+    branches: [main]
   workflow_dispatch:
 concurrency:
   group: friday-build-${{ github.ref }}
