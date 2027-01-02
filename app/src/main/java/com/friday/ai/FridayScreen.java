@@ -110,7 +110,8 @@ public final class FridayScreen {
   boolean ok=a.dispatchGesture(new GestureDescription.Builder().addStroke(new GestureDescription.StrokeDescription(p,0,650)).build(),new AccessibilityService.GestureResultCallback(){public void onCompleted(GestureDescription g){reply.accept("Drag gesture completed; verify the item moved in the app.");}public void onCancelled(GestureDescription g){reply.accept("Drag gesture cancelled.");}},h);
   if(!ok)reply.accept("Android rejected the drag gesture.");
  }
-\n static boolean route(String command,Consumer<String> reply){
+
+ static boolean route(String command,Consumer<String> reply){
   String q=command.trim().replaceAll("\\s+"," ");
   java.util.regex.Matcher sessionStart=java.util.regex.Pattern.compile("(?i)^start screen session(?: for (10|30|60) minutes?)?$").matcher(q);
   if(sessionStart.matches()){MainActivity a=MainActivity.current;if(a==null){reply.accept("Open FRIDAY to start a screen session.");return true;}if(FridayVision.active){reply.accept("A screen session is already active.");return true;}int mins=sessionStart.group(1)==null?30:Integer.parseInt(sessionStart.group(1));FridayVision.requestedDurationMs=mins*60L*1000L;a.toggleVision();reply.accept("Requesting screen permission for a "+mins+" minute session.");return true;}
@@ -146,7 +147,8 @@ public final class FridayScreen {
   if(q.matches("(?i)^(clear|erase) (screen )?(drawings|annotations)$")){FridayScreenOverlay.clearMarks();reply.accept("Drawing annotations cleared.");return true;}
   java.util.regex.Matcher dragMatch=java.util.regex.Pattern.compile("(?i)^drag (.+?) to (.+)$").matcher(q);
   if(dragMatch.matches()){drag(dragMatch.group(1).trim(),dragMatch.group(2).trim(),reply);return true;}
-\n  if(q.matches("(?i)^(describe (the )?(screen|this screen)|what is on (my |the )?screen|read (the |my )?screen)$")){describe(reply);return true;}
+
+  if(q.matches("(?i)^(describe (the )?(screen|this screen)|what is on (my |the )?screen|read (the |my )?screen)$")){describe(reply);return true;}
   if(q.matches("(?i)^(back|go back|home|go home|open notifications|show notifications|open quick settings|show quick settings|open recent apps|show recent apps)$")){
    FridayAccess a=FridayAccess.active;
    if(a==null){reply.accept("Enable FRIDAY Accessibility in Android Settings first.");return true;}
