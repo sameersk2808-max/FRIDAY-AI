@@ -81,7 +81,7 @@ final class FridayTaskRunner {
      report.append("   No action result received before timeout; sequence stopped.\n");
      reply.accept(report.toString());
     }
-   },12000L);
+   },low.matches("(?i)^search images for .+ and download first image$")?105000L:12000L);
   }
  }
 
