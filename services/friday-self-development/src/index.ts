@@ -47,7 +47,7 @@ export default {
     if (request.method === "POST" && url.pathname === "/v1/admin/pairing-codes") {
       if (!env.FRIDAY_ADMIN_TOKEN || request.headers.get("x-admin-token") !== env.FRIDAY_ADMIN_TOKEN)
         return json({ error: "Unauthorized" }, 401);
-      const code = String(Math.floor(10000000 + Math.random() * 90000000));
+      const random = crypto.getRandomValues(new Uint32Array(1))[0] % 90000000;\n      const code = String(10000000 + random);
       const digest = await sha256(code);
       await env.PAIRING_STORE.put("pair:" + digest, "unused", { expirationTtl: 600 });
       return json({ pairing_code: code, expires_in_seconds: 600 }, 201);
