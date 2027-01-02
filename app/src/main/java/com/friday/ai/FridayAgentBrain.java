@@ -175,7 +175,9 @@ final class FridayAgentBrain {
                 .getJSONObject(0).getJSONObject("content").getJSONArray("parts")
                 .getJSONObject(0).getString("text").trim();
             if (text.startsWith("```")) {
-                text = text.replaceFirst("^\\`\\`\\`(?:json)?\\s*", "").replaceFirst("\\s*\\`\\`\\`$", "").trim();
+                int firstLine = text.indexOf('\\n');
+                int lastFence = text.lastIndexOf("```");
+                if (firstLine >= 0 && lastFence > firstLine) text = text.substring(firstLine + 1, lastFence).trim();
             }
             org.json.JSONArray array = new org.json.JSONArray(text);
             if (array.length() < 1 || array.length() > MAX_STEPS) return null;
