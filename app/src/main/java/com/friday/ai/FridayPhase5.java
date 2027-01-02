@@ -30,6 +30,11 @@ final class FridayPhase5 {
   String q = raw.trim().replaceAll("\\s+", " ");
   String low = q.toLowerCase(Locale.ROOT);
 
+  // Recognize a single natural Telugu-English request that combines image search,
+  // download, and lock-screen wallpaper. Keep execution in the existing verified
+  // task runner so the wallpaper step cannot start before the download callback.
+  if (handleNaturalImageWallpaper(context, q, reply)) return true;
+
   // Explicit first-image download requests are handled before the browse-only image-search route.
   Matcher firstImage = Pattern.compile(
    "(?i)^(?:(?:open\\s+)?chrome\\s+and\\s+)?(?:search|find)\\s+(?:for\\s+)?(.+?)\\s+(?:and\\s+)?(?:download|save)\\s+(?:(?:the\\s+)?(?:first|1st)\\s+)?(?:image|photo)$"
@@ -130,6 +135,41 @@ final class FridayPhase5 {
    return true;
   }
   return false;
+ }
+
+
+ private static boolean handleNaturalImageWallpaper(Context context, String command, Consumer<String> reply) {
+  String low = command.toLowerCase(Locale.ROOT);
+  boolean wantsWallpaper = low.contains("wallpaper") || low.contains("lock screen") || low.contains("lock-screen");
+  boolean wantsDownload = low.contains("download") || low.contains("save");
+  boolean wantsImage = low.contains("image") || low.contains("photo") || low.contains("images");
+  if (!wantsWallpaper || !wantsDownload || !wantsImage) return false;
+
+  String term = null;
+  Matcher afterSearch = Pattern.compile(
+    "(?is).*?\\b(?:search|find)\\s+(?:for\\s+)?([\\p{L}\\p{N}][\\p{L}\\p{N} _-]{0,80}?)(?=\\s+(?:in\\s+)?images?\\b|images?లోకి|[.!?,]|$).*"
+  ).matcher(command);
+  if (afterSearch.matches()) term = afterSearch.group(1).trim();
+
+  // Also accept natural word order such as "Chrome open చేసి butter search చెయ్యి".
+  if (term == null || term.isEmpty()) {
+   Matcher beforeSearch = Pattern.compile(
+    "(?is).*?([\\p{L}\\p{N}][\\p{L}\\p{N}_-]{0,60})\\s+search\\b.*"
+   ).matcher(command);
+   if (beforeSearch.matches()) term = beforeSearch.group(1).trim();
+  }
+  if (term == null || term.isEmpty()) {
+   reply.accept("Image-and-wallpaper task detected, but I could not identify the image search term. Please say the image name.");
+   return true;
+  }
+  term = term.replaceAll("[^\\p{L}\\p{N} _-]", "").trim();
+  if (term.isEmpty()) {
+   reply.accept("I could not identify the image search term. No action was taken.");
+   return true;
+  }
+  String chain = "open chrome then search images for " + term +
+    " and download first image then set latest downloaded image as lock screen wallpaper";
+  return FridayTaskRunner.handle(context, chain, reply);
  }
 
  private static String findFirstImage(String term) {
