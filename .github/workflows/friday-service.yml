@@ -1,0 +1,25 @@
+name: FRIDAY development service checks
+on:
+  push:
+    branches: [joyride-missing-features]
+    paths:
+      - 'services/friday-self-development/**'
+      - '.github/workflows/friday-service.yml'
+  pull_request:
+    branches: [joyride-missing-features, main]
+    paths:
+      - 'services/friday-self-development/**'
+      - '.github/workflows/friday-service.yml'
+jobs:
+  typecheck:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/friday-self-development
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install
+      - run: npm run check
