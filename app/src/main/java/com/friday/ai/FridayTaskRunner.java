@@ -66,6 +66,8 @@ final class FridayTaskRunner {
   if(low.matches("^open .+ and search(?: for)? .+$")||low.matches("^search .+ in (youtube|chrome|google|play store|maps)$")){
    accepted=FridayAccess.executeRankedSearch(context,step,result);
   }
+  if(!accepted)accepted=FridayPhase5.handle(context,step,result);
+  if(!accepted)accepted=FridayWallpaper.handle(context,step,result);
   if(!accepted)accepted=FridayPhase3.handle(context,step,result);
   if(!accepted)accepted=FridayScreen.route(step,result);
   if(!accepted){
