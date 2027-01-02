@@ -27,7 +27,7 @@ final class FridayTaskRunner {
   if(raw.length>MAX_STEPS){reply.accept("Task chain is too long; maximum is "+MAX_STEPS+" steps.");return true;}
   List<String> steps=new ArrayList<>();
   for(String s:raw){String v=s.trim();if(v.isEmpty()){reply.accept("Empty step found; task cancelled.");return true;}steps.add(v);}
-  StringBuilder report=new StringBuilder("Task started: ").append(steps.size()).append(" steps.\\n");
+  StringBuilder report=new StringBuilder("Task started: ").append(steps.size()).append(" steps.\n");
   final int[] index={0};
   runNext(context,steps,index,report,reply);
   return true;
@@ -40,11 +40,11 @@ final class FridayTaskRunner {
   }
   String step=steps.get(index[0]++);
   ScreenState before=screenState();
-  report.append(index[0]).append(". ").append(step).append("\\n   Before: ").append(before.summary()).append("\\n");
-  java.util.regex.Matcher wait=java.util.regex.Pattern.compile("(?i)^wait (\\\\d{1,2}) (seconds?|secs?|s)$").matcher(step);
+  report.append(index[0]).append(". ").append(step).append("\n   Before: ").append(before.summary()).append("\n");
+  java.util.regex.Matcher wait=java.util.regex.Pattern.compile("(?i)^wait (\\d{1,2}) (seconds?|secs?|s)$").matcher(step);
   if(wait.matches()){
    int seconds=Math.max(1,Math.min(30,Integer.parseInt(wait.group(1))));
-   report.append("   Waited ").append(seconds).append(" seconds.\\n");
+   report.append("   Waited ").append(seconds).append(" seconds.\n");
    MAIN.postDelayed(()->runNext(context,steps,index,report,reply),seconds*1000L);
    return;
   }
@@ -53,9 +53,9 @@ final class FridayTaskRunner {
    if(callbackUsed[0])return;
    callbackUsed[0]=true;
    String response=message==null?"No response returned.":message.trim();
-   report.append("   Action response: ").append(response).append("\\n");
+   report.append("   Action response: ").append(response).append("\n");
    if(isFailure(response)){
-    report.append("   Stopped: the action reported a failure or an unverified result.\\n");
+    report.append("   Stopped: the action reported a failure or an unverified result.\n");
     reply.accept(report.toString());
     return;
    }
@@ -69,14 +69,14 @@ final class FridayTaskRunner {
   if(!accepted)accepted=FridayPhase3.handle(context,step,result);
   if(!accepted)accepted=FridayScreen.route(step,result);
   if(!accepted){
-   report.append("   Unsupported step; stopped without executing later steps.\\n");
+   report.append("   Unsupported step; stopped without executing later steps.\n");
    reply.accept(report.toString());
   }else{
    // A routed command is expected to call its callback. Guard against a broken route.
    MAIN.postDelayed(()->{
     if(!callbackUsed[0]){
      callbackUsed[0]=true;
-     report.append("   No action result received before timeout; sequence stopped.\\n");
+     report.append("   No action result received before timeout; sequence stopped.\n");
      reply.accept(report.toString());
     }
    },12000L);
@@ -96,9 +96,9 @@ final class FridayTaskRunner {
    if(signature.equals(previous[0]))stable[0]++;else{previous[0]=signature;stable[0]=1;}
    if(stable[0]>=2||android.os.SystemClock.uptimeMillis()>=deadline){
     boolean changed=!before.sameScreen(now);
-    report.append("   After: ").append(now.summary()).append("\\n");
+    report.append("   After: ").append(now.summary()).append("\n");
     report.append("   Screen tree: ").append(changed?"changed":"no observable change").append("; settle wait ")
-      .append(android.os.SystemClock.uptimeMillis()-started).append(" ms.\\n");
+      .append(android.os.SystemClock.uptimeMillis()-started).append(" ms.\n");
     runNext(context,steps,index,report,reply);
     return;
    }
