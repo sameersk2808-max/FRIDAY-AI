@@ -29,6 +29,7 @@ final class FridayPhase5 {
   if (raw == null) return false;
   String q = raw.trim().replaceAll("\\s+", " ");
   String low = q.toLowerCase(Locale.ROOT);
+  if (MainActivity.current != null && FridaySocial.route(MainActivity.current, q, reply)) return true;
 
   // Recognize a single natural Telugu-English request that combines image search,
   // download, and lock-screen wallpaper. Keep execution in the existing verified
@@ -158,6 +159,8 @@ final class FridayPhase5 {
    ).matcher(command);
    if (beforeSearch.matches()) term = beforeSearch.group(1).trim();
   }
+  if (term != null) term = term.replaceAll("(?i)\\s+(?:and\\s+)?go(?:\\s+to)?$", "").trim();
+
   if (term == null || term.isEmpty()) {
    reply.accept("Image-and-wallpaper task detected, but I could not identify the image search term. Please say the image name.");
    return true;
