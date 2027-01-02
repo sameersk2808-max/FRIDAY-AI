@@ -15,6 +15,14 @@ final class FridayPhase11 {
   if(input==null)return "";
   String s=input.trim().replaceAll("\\s+"," ");
   if(s.isEmpty())return s;
+  // Treat "Friday," as a wake-name prefix, not as a separate task step.
+  s=s.replaceFirst("(?i)^friday[, :]+\\s*","");
+  Matcher socialCopy=Pattern.compile("(?i)^(instagram|youtube|whatsapp)\\s+open\\s+chesi\\s+(?:the\\s+)?(first|1st)\\s+(reel|video)\\s+(?:link\\s+)?copy\\s+cheyyi[.! ]*$").matcher(s);
+  if(socialCopy.matches()){
+   String app=socialCopy.group(1).toLowerCase(Locale.ROOT);
+   String item=socialCopy.group(3).equalsIgnoreCase("reel")?"reel":"video";
+   return "copy first "+app+" "+item+" link";
+  }
 
   // Convert common Telugu-English action phrasing into the existing command grammar.
   Matcher ranked=Pattern.compile("(?i)^(.+?)\\s+open\\s+chesi\\s+(.+?)\\s+search\\s+chesi\\s+(?:the\\s+)?(first|1st|second|2nd|third|3rd)\\s+(?:video|result|link)\\s+play\\s+cheyyi[.! ]*$").matcher(s);
