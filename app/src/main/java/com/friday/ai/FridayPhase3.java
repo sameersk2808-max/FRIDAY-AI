@@ -18,6 +18,29 @@ final class FridayPhase3 {
   String q=command.trim().replaceAll("\\s+"," ");
   String lower=q.toLowerCase(Locale.ROOT);
 
+  // Android does not expose a supported third-party API to force-stop another app or silently toggle Wi-Fi/Bluetooth.
+  java.util.regex.Matcher forceStop=java.util.regex.Pattern.compile("(?i)^(?:force stop|force-stop|stop app) (.+)$").matcher(q);
+  if(forceStop.matches()){
+   String requested=forceStop.group(1).trim();
+   android.content.pm.PackageManager pm=ctx.getPackageManager();
+   Intent probe=new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
+   List<android.content.pm.ResolveInfo> apps=pm.queryIntentActivities(probe,0);
+   List<android.content.pm.ResolveInfo> matches=new ArrayList<>();
+   for(android.content.pm.ResolveInfo item:apps)if(normalize(String.valueOf(item.loadLabel(pm))).equals(normalize(requested)))matches.add(item);
+   if(matches.size()!=1){reply.accept(matches.isEmpty()?"Installed app not found: "+requested:"App name is ambiguous; no settings opened.");return true;}
+   String pkg=matches.get(0).activityInfo.packageName;
+   try{ctx.startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,android.net.Uri.parse("package:"+pkg)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));reply.accept("Opened "+requested+" app info. Android blocks third-party force-stop; tap Force stop on this system page to finish.");}
+   catch(Exception e){reply.accept("Could not open app info for "+requested+".");}
+   return true;
+  }
+  if(lower.matches("^(turn on|turn off|enable|disable) (wi ?fi|bluetooth)$")){
+   String kind=lower.endsWith("bluetooth")?"Bluetooth":"Wi-Fi";
+   FridayAccess a=FridayAccess.active;
+   if(a!=null&&a.control("open quick settings"))reply.accept(kind+" Quick Settings opened. Tap its tile to change the state; Android blocks silent direct toggling for ordinary apps.");
+   else try{ctx.startActivity(new Intent(kind.equals("Wi-Fi")?Settings.ACTION_WIFI_SETTINGS:Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));reply.accept(kind+" settings opened. Confirm the change there; direct silent toggle is restricted by Android.");}
+   catch(Exception e){reply.accept("Could not open "+kind+" controls.");}
+   return true;
+  }
   if(lower.matches("^(switch app|switch apps|show recent apps|open recent apps|recent apps)$")){
    FridayAccess a=FridayAccess.active;
    if(a==null){reply.accept("Enable FRIDAY Accessibility first.");return true;}
