@@ -1,5 +1,4 @@
 export interface Env {
-  FRIDAY_SERVICE_TOKEN: string;
   GITHUB_TOKEN: string;
   LLM_API_KEY: string;
   LLM_BASE_URL: string;
