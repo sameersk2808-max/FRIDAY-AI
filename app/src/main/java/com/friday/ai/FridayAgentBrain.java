@@ -175,7 +175,7 @@ final class FridayAgentBrain {
                 .getJSONObject(0).getJSONObject("content").getJSONArray("parts")
                 .getJSONObject(0).getString("text").trim();
             if (text.startsWith("```")) {
-                int firstLine = text.indexOf('\\n');
+                int firstLine = text.indexOf('\n');
                 int lastFence = text.lastIndexOf("```");
                 if (firstLine >= 0 && lastFence > firstLine) text = text.substring(firstLine + 1, lastFence).trim();
             }
