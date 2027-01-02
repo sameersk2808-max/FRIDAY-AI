@@ -316,6 +316,13 @@ String memoryCommand=s.trim();String memoryQuery=memoryCommand.toLowerCase(Local
   if(m.matches()){startPhoneCall(m.group(1).trim());return true;}
   m=java.util.regex.Pattern.compile("(?i)^(?:message|text|send message to)\\s+(.+?)\\s+on\\s+whatsapp(?:\\s+(?:saying|message)\\s+(.+))?$").matcher(original.trim());
   if(m.matches()){openContactOrNumber("WhatsApp message",m.group(1),m.group(2)==null?"":m.group(2));return true;}
+  // Natural speech variants: "open WhatsApp chat of X" and
+  // "send a msg to X <message> in WhatsApp". Always show the existing
+  // confirmation dialog and leave the final Send action to the user.
+  m=java.util.regex.Pattern.compile("(?i)^(?:open\\s+)?whatsapp\\s+(?:chat|conversation)\\s+(?:of|with)\\s+(.+)$").matcher(original.trim());
+  if(m.matches()){openContactOrNumber("WhatsApp chat",m.group(1).trim(),"");return true;}
+  m=java.util.regex.Pattern.compile("(?i)^(?:open\\s+whatsapp\\s+and\\s+)?send\\s+(?:a\\s+)?(?:msg|message|text)\\s+to\\s+(.+?)\\s+(.+?)\\s+(?:in|on)\\s+whatsapp$").matcher(original.trim());
+  if(m.matches()){openContactOrNumber("WhatsApp message",m.group(1).trim(),m.group(2).trim());return true;}
   m=java.util.regex.Pattern.compile("(?i)^(?:message|text|call)(?:\\s+to)?\\s+@?([a-z0-9._]{1,30})\\s+on\\s+instagram$").matcher(original.trim());
   if(m.matches()){final String user=m.group(1);new AlertDialog.Builder(this).setTitle("Open Instagram profile?").setMessage("@"+user+" — complete the message or call manually in Instagram.").setPositiveButton("Open",(d,b)->{try{startActivity(new Intent(Intent.ACTION_VIEW,android.net.Uri.parse("https://www.instagram.com/"+user+"/")));reply("Profile opened. Continue manually.");}catch(Exception e){reply("Could not open Instagram.");}}).setNegativeButton("Cancel",(d,b)->reply("Cancelled")).show();return true;}
   return false;
