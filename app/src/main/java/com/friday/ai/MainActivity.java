@@ -544,6 +544,32 @@ String memoryCommand=s.trim();String memoryQuery=memoryCommand.toLowerCase(Local
   @JavascriptInterface public void openDeveloperTools(){runOnUiThread(()->new AlertDialog.Builder(this).setTitle("FRIDAY Developer Tools").setMessage(FridayDeveloperMode.report(this)+"\n\nRECENT ACTIVITY\n"+FridayDeveloperMode.logs(this)).setPositiveButton("Refresh", (d,b)->openDeveloperTools()).setNeutralButton("Clear logs",(d,b)->{FridayDeveloperMode.clear(this);reply("Developer activity logs cleared.");}).setNegativeButton("Close",null).show());}
  @JavascriptInterface public boolean getAutoUpdate(){return getPreferences(0).getBoolean("friday_auto_update",false);}
  @JavascriptInterface public void setAutoUpdate(boolean enabled){getPreferences(0).edit().putBoolean("friday_auto_update",enabled).apply();reply(enabled?"Automatic update preference enabled. FRIDAY will still require Android's installer confirmation and a verified signed update.":"Automatic update preference disabled. FRIDAY must ask before starting an update.");}
+ @JavascriptInterface public void pairDevice(String serviceUrl,String pairingCode){
+  String base=serviceUrl==null?"":serviceUrl.trim().replaceAll("/+$","");
+  String code=pairingCode==null?"":pairingCode.trim();
+  if(!base.startsWith("https://")||base.length()>500||!code.matches("\\d{8}")){reply("Enter a valid HTTPS service URL and 8-digit pairing code.");return;}
+  new Thread(()->{
+   javax.net.ssl.HttpsURLConnection conn=null;
+   try{
+    String deviceId=getPreferences(0).getString("friday_device_id","");
+    if(deviceId.isEmpty()){deviceId=java.util.UUID.randomUUID().toString();getPreferences(0).edit().putString("friday_device_id",deviceId).apply();}
+    conn=(javax.net.ssl.HttpsURLConnection)new java.net.URL(base+"/v1/pair").openConnection();
+    conn.setRequestMethod("POST");conn.setConnectTimeout(12000);conn.setReadTimeout(12000);conn.setDoOutput(true);
+    conn.setRequestProperty("Content-Type","application/json");
+    org.json.JSONObject payload=new org.json.JSONObject().put("pairing_code",code).put("device_id",deviceId);
+    try(java.io.OutputStream os=conn.getOutputStream()){os.write(payload.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));}
+    int status=conn.getResponseCode();java.io.InputStream stream=status>=200&&status<300?conn.getInputStream():conn.getErrorStream();
+    java.io.ByteArrayOutputStream buffer=new java.io.ByteArrayOutputStream();if(stream!=null){try(java.io.InputStream in=stream){byte[] b=new byte[2048];int n;while((n=in.read(b))!=-1&&buffer.size()<16384)buffer.write(b,0,n);}}
+    org.json.JSONObject result=new org.json.JSONObject(buffer.toString("UTF-8"));
+    if(status<200||status>=300)throw new java.io.IOException(result.optString("error","Pairing failed"));
+    String token=result.optString("device_token","");
+    if(token.length()<32)throw new java.io.IOException("The service returned an invalid device token.");
+    FridaySecureStore.saveDeviceToken(this,token);
+    runOnUiThread(()->reply("This device is paired securely."));
+   }catch(Exception e){String message=e.getMessage()==null?"Pairing failed":e.getMessage();runOnUiThread(()->reply("Pairing failed: "+message));}
+   finally{if(conn!=null)conn.disconnect();}
+  }).start();
+ }
  @JavascriptInterface public boolean isDevicePaired(){try{return !FridaySecureStore.readDeviceToken(this).isEmpty();}catch(Exception e){return false;}}
  @JavascriptInterface public void unpairDevice(){FridaySecureStore.clearDeviceToken(this);reply("This device's saved pairing credential was cleared.");}
 
