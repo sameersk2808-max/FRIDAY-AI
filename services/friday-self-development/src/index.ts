@@ -13,7 +13,10 @@ export interface Env {
 
 type Patch = { path: string; content: string };
 
-async function sha256(value: string): Promise<string> {\n  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));\n  return Array.from(new Uint8Array(digest)).map(b => b.toString(16).padStart(2, "0")).join("");\n}\n\nconst json = (body: unknown, status = 200) =>
+async function sha256(value: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(digest)).map(b => b.toString(16).padStart(2, "0")).join("");
+}\nconst json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 
 function allowedPath(path: string): boolean {
@@ -47,7 +50,8 @@ export default {
     if (request.method === "POST" && url.pathname === "/v1/admin/pairing-codes") {
       if (!env.FRIDAY_ADMIN_TOKEN || request.headers.get("x-admin-token") !== env.FRIDAY_ADMIN_TOKEN)
         return json({ error: "Unauthorized" }, 401);
-      const random = crypto.getRandomValues(new Uint32Array(1))[0] % 90000000;\n      const code = String(10000000 + random);
+      const random = crypto.getRandomValues(new Uint32Array(1))[0] % 90000000;
+      const code = String(10000000 + random);
       const digest = await sha256(code);
       await env.PAIRING_STORE.put("pair:" + digest, "unused", { expirationTtl: 600 });
       return json({ pairing_code: code, expires_in_seconds: 600 }, 201);
@@ -57,7 +61,7 @@ export default {
       try { body = await request.json(); } catch { return json({ error: "Expected JSON body" }, 400); }
       const code = typeof body?.pairing_code === "string" ? body.pairing_code.trim() : "";
       const deviceId = typeof body?.device_id === "string" ? body.device_id.trim() : "";
-      if (!/^\\d{8}$/.test(code) || !/^[A-Za-z0-9-]{8,80}$/.test(deviceId))
+      if (!/^\d{8}$/.test(code) || !/^[A-Za-z0-9-]{8,80}$/.test(deviceId))
         return json({ error: "Invalid pairing request" }, 400);
       const pairKey = "pair:" + await sha256(code);
       if (await env.PAIRING_STORE.get(pairKey) !== "unused") return json({ error: "Pairing code invalid or expired" }, 401);
@@ -80,8 +84,10 @@ export default {
     if (request.method !== "POST" || url.pathname !== "/v1/capability-requests") {
       return json({ error: "Not found" }, 404);
     }
-    if (!env.FRIDAY_SERVICE_TOKEN || request.headers.get("authorization") !== "Bearer " + env.FRIDAY_SERVICE_TOKEN) {
-      return json({ error: "Unauthorized" }, 401);
+    const auth = request.headers.get("authorization") || "";
+    const deviceToken = auth.startsWith("Bearer ") ? auth.slice(7) : "";
+    if (!deviceToken || !env.PAIRING_STORE || !await env.PAIRING_STORE.get("device:" + await sha256(deviceToken))) {
+      return json({ error: "Paired device required" }, 401);
     }
     if (!env.GITHUB_TOKEN || !env.LLM_API_KEY || !env.LLM_BASE_URL || !env.LLM_MODEL) {
       return json({ error: "Service secrets are not configured" }, 503);
